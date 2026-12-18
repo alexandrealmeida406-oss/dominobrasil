@@ -58,9 +58,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('apk-run-{0}', github.run_number) }}
-          name: Dominó de Ponta — Android
+          name: Dominó Almeida — Android
           body: |
-            APK do Dominó de Ponta para Android.
+            APK do Dominó Almeida para Android.
             Baixe o arquivo DominoDePonta.apk abaixo e abra no celular
             (o Android vai pedir para permitir a instalação deste app).
           files: DominoDePonta.apk
