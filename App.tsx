@@ -1,11 +1,12 @@
 // Dominó de Ponta — tela raiz: Início → (Contra bots | Online: Espera "VS" → Mesa).
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, StatusBar, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { ensureSignedIn, googleInfo, googleLoginAvailable, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
+  getRoom,
   findOrCreateMatch,
   heartbeat,
   HEARTBEAT_INTERVAL,
@@ -25,8 +26,9 @@ import LobbyScreen from './src/kozel/screens/LobbyScreen';
 import GameScreen from './src/kozel/screens/GameScreen';
 import LocalGame from './src/kozel/screens/LocalGame';
 import RankingScreen from './src/kozel/screens/RankingScreen';
-import { loadLoginChoice, loadProfile, LoginChoice, Profile, saveLoginChoice, saveProfile } from './src/kozel/storage';
+import { loadActiveRoom, loadLoginChoice, loadProfile, LoginChoice, Profile, saveActiveRoom, saveLoginChoice, saveProfile } from './src/kozel/storage';
 import LoginScreen from './src/kozel/screens/LoginScreen';
+import ExitApp from './src/kozel/components/ExitApp';
 import { initAds } from './src/kozel/ads';
 
 export default function App() {
@@ -84,14 +86,44 @@ export default function App() {
     return watchUser((u) => {
       if (!u) return;
       setUid(u.uid);
-      setGoogle(isGoogleUser(u) ? googleInfo(u) : null);
+      const g = isGoogleUser(u);
+      setGoogle(g ? googleInfo(u) : null);
+      if (g) {
+        // logado com Google uma vez: nunca mais mostra a tela de entrada (até ele clicar em Sair)
+        setChoice('google');
+        saveLoginChoice('google');
+      }
     });
   }, []);
+
+  // ---- voltar para a partida (app fechado no meio do jogo) ----
+  const [resume, setResume] = useState<string | null>(null);
+  const resumeChecked = useRef(false);
+  // tela de entrada: só para quem nunca escolheu nem jogou, ou logo depois de clicar em Sair
+  const [forceGate, setForceGate] = useState(false);
+  const gateNeeded = googleLoginAvailable && !choice && !google && (!name || forceGate);
+  const ready = !!uid && profileLoaded && choice !== undefined && !gateNeeded;
+  useEffect(() => {
+    if (!ready || resumeChecked.current) return;
+    resumeChecked.current = true;
+    loadActiveRoom().then(async (c) => {
+      if (!c || code) return;
+      const r = await getRoom(c).catch(() => null);
+      const alive = r && r.status !== 'lobby' && r.game && r.game.phase !== 'gameOver' && r.playerUids?.includes(uid!);
+      if (alive) setResume(c);
+      else saveActiveRoom(null);
+    });
+  }, [ready]);
+  // guarda a mesa enquanto a partida rola; apaga quando termina
+  useEffect(() => {
+    if (!code || !room || room.status === 'lobby' || !room.game) return;
+    saveActiveRoom(room.game.phase === 'gameOver' ? null : code);
+  }, [code, room?.status, room?.game?.phase]);
 
   // entra sozinho na mesa do convite assim que o jogador estiver pronto (logado e com apelido)
   useEffect(() => {
     if (!invite || invite.length !== 5 || !uid || !profileLoaded || code) return;
-    if (googleLoginAvailable && !choice && !google) return; // ainda na tela de entrada
+    if (gateNeeded) return; // ainda na tela de entrada
     if (name.trim().length < 2) return; // sem apelido: o código fica preenchido na tela inicial
     const c = invite;
     setInvite(null);
@@ -114,6 +146,7 @@ export default function App() {
       remember(p);
       setChoice('google');
       saveLoginChoice('google');
+      setForceGate(false);
     });
   }
 
@@ -181,10 +214,16 @@ export default function App() {
   }
 
   // contra bots funciona mesmo sem internet / sem login
-  if (ranking) return <RankingScreen uid={uid} onBack={() => setRanking(false)} />;
+  if (ranking)
+    return (
+      <>
+        <RankingScreen uid={uid} onBack={() => setRanking(false)} />
+        <ExitApp />
+      </>
+    );
   if (local) return <LocalGame name={name || 'Você'} avatar={avatar} photo={photo} opt={local} onExit={() => setLocal(null)} />;
 
-  const needLogin = googleLoginAvailable && choice !== undefined && !choice && !google && uid;
+  const needLogin = profileLoaded && choice !== undefined && gateNeeded && uid;
   if (needLogin) {
     return (
       <>
@@ -194,10 +233,12 @@ export default function App() {
           error={error}
           onGoogle={() => loginGoogle({ name, avatar, photo })}
           onGuest={() => {
+            setForceGate(false);
             setChoice('guest');
             saveLoginChoice('guest');
           }}
         />
+        <ExitApp />
       </>
     );
   }
@@ -211,6 +252,7 @@ export default function App() {
   }
 
   const exit = () => {
+    saveActiveRoom(null);
     if (code && uid) leaveRoom(code, uid).catch(() => {});
     setCode(null);
     setRoom(null);
@@ -235,6 +277,7 @@ export default function App() {
               await signOutGoogle();
               setChoice(null); // volta para a tela de entrada
               saveLoginChoice(null);
+              setForceGate(true);
             })
           }
           onBots={(p, opt) => {
@@ -270,6 +313,45 @@ export default function App() {
           onExit={exit}
         />
       )}
+      {(!room || !room.game || room.status === 'lobby') && <ExitApp />}
+      {resume && !code && (
+        <View style={rs.bg}>
+          <View style={rs.box}>
+            <Text style={rs.title}>Partida em andamento</Text>
+            <Text style={rs.txt}>Você saiu no meio da partida da mesa {resume}. Quer voltar para ela?</Text>
+            <View style={{ flexDirection: 'row', marginTop: 14 }}>
+              <Pressable
+                style={[rs.btn, { backgroundColor: '#6a6478', borderBottomColor: '#4a4458' }]}
+                onPress={() => {
+                  setResume(null);
+                  saveActiveRoom(null);
+                }}
+              >
+                <Text style={rs.btnTxt}>NÃO</Text>
+              </Pressable>
+              <Pressable
+                style={rs.btn}
+                onPress={() => {
+                  const c = resume;
+                  setResume(null);
+                  setCode(c);
+                }}
+              >
+                <Text style={rs.btnTxt}>SIM, VOLTAR</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
     </>
   );
 }
+
+const rs = StyleSheet.create({
+  bg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', zIndex: 50 },
+  box: { backgroundColor: '#2a2342', borderRadius: 16, padding: 20, borderWidth: 2, borderColor: '#4a3f72', alignItems: 'center', maxWidth: 420 },
+  title: { color: '#ffd84a', fontWeight: '900', fontSize: 20, marginBottom: 6 },
+  txt: { color: '#fff', fontSize: 15, textAlign: 'center' },
+  btn: { marginHorizontal: 8, backgroundColor: '#4dbb2a', borderRadius: 10, paddingHorizontal: 22, paddingVertical: 10, borderBottomWidth: 4, borderBottomColor: '#2d7d14' },
+  btnTxt: { color: '#fff', fontWeight: '900', fontSize: 16 },
+});

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Dominó de Ponta",
+    "name": "Dominó Almeida",
     "slug": "dominobrasil",
     "version": "1.0.0",
     "orientation": "landscape",
@@ -26,8 +26,8 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "name": "Dominó de Ponta",
-      "shortName": "Dominó",
+      "name": "Dominó Almeida",
+      "shortName": "Dominó Almeida",
       "themeColor": "#2b1838",
       "backgroundColor": "#2b1838",
       "favicon": "./assets/favicon.png"
@@ -44,7 +44,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Escolha uma foto para o seu perfil no Dominó de Ponta."
+          "photosPermission": "Escolha uma foto para o seu perfil no Dominó Almeida."
         }
       ],
       "expo-screen-orientation"

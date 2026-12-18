@@ -47,3 +47,24 @@ export async function saveLoginChoice(c: LoginChoice | null): Promise<void> {
     // sem armazenamento: segue sem salvar
   }
 }
+
+// Mesa online em andamento: se o app fechar no meio da partida, ao reabrir
+// o jogador pode voltar para a mesma mesa (a cadeira dele continua lá).
+const ACTIVE_KEY = 'dominoPonta.activeRoom.v1';
+
+export async function loadActiveRoom(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(ACTIVE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveActiveRoom(code: string | null): Promise<void> {
+  try {
+    if (code) await AsyncStorage.setItem(ACTIVE_KEY, code);
+    else await AsyncStorage.removeItem(ACTIVE_KEY);
+  } catch {
+    // sem armazenamento: segue sem salvar
+  }
+}

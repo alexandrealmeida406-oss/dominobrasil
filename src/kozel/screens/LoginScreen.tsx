@@ -20,7 +20,7 @@ export default function LoginScreen({ busy, error, onGoogle, onGuest }: Props) {
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Image source={ICON} style={{ width: icon, height: icon, borderRadius: icon * 0.22, marginRight: W * 0.05 }} />
         <View style={{ width: Math.min(W * 0.42, 340) }}>
-          <Text style={styles.title}>Dominó de Ponta</Text>
+          <Text style={styles.title}>Dominó Almeida</Text>
           <Text style={styles.sub}>Sai o dobre de sena · parceirada · raio de 4</Text>
 
           <Pressable disabled={busy} onPress={onGoogle} style={[styles.google, busy && { opacity: 0.6 }]}>

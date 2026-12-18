@@ -135,7 +135,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
             </View>
           </View>
           <View style={styles.ribbon}>
-            <Text style={styles.ribbonTxt}>Dominó de Ponta</Text>
+            <Text style={styles.ribbonTxt}>Dominó Almeida</Text>
           </View>
           <Pressable disabled={!okName || busy} onPress={() => onCreate(profile(), opt)} style={[styles.play, { marginTop: 10, marginBottom: 6 }, (!okName || busy) && { opacity: 0.45 }]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.playTxt}>JOGAR ONLINE</Text>}
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   playTxt: { color: '#123a06', fontWeight: '900', fontSize: 16 },
   hint: { color: '#f2d27a', fontSize: 12, fontWeight: '700' },
   error: { color: '#ff8a80', marginTop: 2, fontSize: 12, textAlign: 'center', paddingHorizontal: 20 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(16,70,48,0.92)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', borderTopWidth: 2, borderTopColor: '#1f8a5a' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(16,70,48,0.92)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', borderTopWidth: 2, borderTopColor: '#1f8a5a', paddingBottom: 22 }, // espaço para o "Fechar app"
   segTitle: { color: '#cfe8da', fontWeight: '700', fontSize: 15, marginBottom: 6 },
   seg: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 8, padding: 3 },
   segItem: { flex: 1, paddingVertical: 7, alignItems: 'center', borderRadius: 6 },

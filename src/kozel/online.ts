@@ -178,6 +178,12 @@ export async function mergeIntoOlder(room: Room, me: Player): Promise<string | n
   return null;
 }
 
+/** Lê a mesa uma vez (usado para oferecer "voltar para a partida" ao reabrir o app). */
+export async function getRoom(code: string): Promise<Room | null> {
+  const snap = await getDoc(roomRef(code));
+  return snap.exists() ? (snap.data() as Room) : null;
+}
+
 export async function leaveRoom(code: string, uid: string): Promise<void> {
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(roomRef(code));

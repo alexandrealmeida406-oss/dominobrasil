@@ -90,7 +90,7 @@ export type Action =
 export const HAND_SIZE = 7;
 export const REDEAL_DOUBLES = 5; // quantos dobres na mão dão direito a voltar a mão
 export const doublesIn = (hand: Tile[]) => hand.filter(isDouble).length;
-export const GAME_NAME = 'Dominó de Ponta';
+export const GAME_NAME = 'Dominó Almeida';
 
 export const hi = (t: Tile) => t % 10;
 export const lo = (t: Tile) => Math.floor(t / 10);
