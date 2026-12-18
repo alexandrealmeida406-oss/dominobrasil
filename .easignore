@@ -1,0 +1,9 @@
+# Igual ao .gitignore, mas ENVIA o src/kozel/firebaseConfig.ts para o build do app
+# (sem ele o APK não conecta no Firebase).
+node_modules/
+dist/
+.expo/
+ios/
+android/
+.env*
+*.log
