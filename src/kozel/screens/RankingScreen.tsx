@@ -8,6 +8,7 @@ const TABS: { key: RankKind; label: string; icon: string }[] = [
   { key: 'pairs', label: 'Duplas', icon: '🤝' },
   { key: 'winners', label: 'Mais vencedores', icon: '🏆' },
   { key: 'losers', label: 'Maiores perdedores', icon: '😭' },
+  { key: 'games', label: 'Mais jogaram', icon: '🔥' },
 ];
 const MEDAL = ['🥇', '🥈', '🥉'];
 
@@ -85,8 +86,8 @@ export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { 
                   </Text>
                 </View>
                 <View style={{ alignItems: 'center', minWidth: 70 }}>
-                  <Text style={[styles.big, losers && { color: '#ff8a7a' }]}>{losers ? item.losses : item.wins}</Text>
-                  <Text style={styles.sub}>{losers ? 'derrotas' : 'vitórias'}</Text>
+                  <Text style={[styles.big, losers && { color: '#ff8a7a' }]}>{tab === 'games' ? item.games : losers ? item.losses : item.wins}</Text>
+                  <Text style={styles.sub}>{tab === 'games' ? 'jogos' : losers ? 'derrotas' : 'vitórias'}</Text>
                 </View>
               </View>
             );

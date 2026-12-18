@@ -2,8 +2,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Salas do Kozel: qualquer usuário logado (inclusive anônimo) lê e joga.
-    // Fase 1 — bom para jogar com amigos. Antes de publicar na loja,
-    // as jogadas passam para Cloud Functions e as mãos ficam ocultas.
     match /kozelRooms/{code} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
@@ -22,6 +20,14 @@ service cloud.firestore {
     }
     match /kozelPairs/{pair} {
       allow read, write: if request.auth != null;
+    }
+
+    // Painel do administrador: cada aparelho escreve só o próprio registro;
+    // só a conta Google do administrador lê a lista de todos.
+    match /kozelUsers/{uid} {
+      allow read: if request.auth != null && request.auth.token.email == 'alexandre.almeida406@gmail.com';
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
     }
 
     // Textos editáveis (frases da mesa, lambretinha, aviso): todos leem; o app só

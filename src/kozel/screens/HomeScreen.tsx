@@ -22,6 +22,7 @@ interface Props {
   onJoin: (p: Profile, code: string) => void;
   onBots: (p: Profile, opt: RoomOptions) => void;
   onRanking: () => void;
+  onAdmin?: () => void; // só aparece para a conta do administrador
   google: { name: string; email: string } | null;
   onGoogle: (p: Profile) => void;
   onSignOut: () => void;
@@ -33,7 +34,7 @@ const MODES = [
   { key: '4', label: '4', capacity: 4 as const, teams: false },
 ];
 
-export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onRanking, google, onGoogle, onSignOut }: Props) {
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onRanking, onAdmin, google, onGoogle, onSignOut }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
@@ -84,6 +85,11 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, marginHorizontal: 6 }}>
+          {onAdmin && (
+            <Pressable onPress={onAdmin} hitSlop={10} style={[styles.rankBtn, styles.adminBtn, narrow && { paddingHorizontal: 12, paddingVertical: 8 }]}>
+              <Text style={[styles.rankTxt, { color: '#fff' }, narrow && { fontSize: 13 }]}>{narrow ? '📊' : '📊 PAINEL'}</Text>
+            </Pressable>
+          )}
           <Pressable onPress={onRanking} hitSlop={10} style={[styles.rankBtn, narrow && { paddingHorizontal: 12, paddingVertical: 8 }]}>
             <Text style={[styles.rankTxt, narrow && { fontSize: 13 }]}>{narrow ? '🏆' : '🏆 RANKING'}</Text>
           </Pressable>
@@ -259,6 +265,7 @@ const styles = StyleSheet.create({
   rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
   aviso: { position: 'absolute', left: 14, backgroundColor: 'rgba(20,16,36,0.85)', borderRadius: 12, borderWidth: 2, borderColor: '#ffd84a', paddingHorizontal: 12, paddingVertical: 8, zIndex: 6 },
   avisoTxt: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  adminBtn: { backgroundColor: '#6a3fd0', marginRight: 8 },
   inputNarrow: { width: 104, minWidth: 96, fontSize: 14, paddingHorizontal: 7 },
   rankTxt: { color: '#3a2400', fontWeight: '900', fontSize: 15 },
   googleBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },

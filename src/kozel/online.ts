@@ -309,11 +309,11 @@ export interface RankRow {
   lambretasLevadas: number;
 }
 
-export type RankKind = 'pairs' | 'winners' | 'losers';
+export type RankKind = 'pairs' | 'winners' | 'losers' | 'games';
 
 export async function fetchRanking(kind: RankKind, max = 30): Promise<RankRow[]> {
   const coll = kind === 'pairs' ? PAIRS : PLAYERS;
-  const field = kind === 'losers' ? 'losses' : 'wins';
+  const field = kind === 'losers' ? 'losses' : kind === 'games' ? 'games' : 'wins';
   const snap = await getDocs(query(collection(db, coll), orderBy(field, 'desc'), limit(max)));
   return snap.docs
     .map((d) => {
@@ -330,7 +330,7 @@ export async function fetchRanking(kind: RankKind, max = 30): Promise<RankRow[]>
         lambretasLevadas: x.lambretasLevadas ?? 0,
       };
     })
-    .filter((r) => (kind === 'losers' ? r.losses > 0 : r.wins > 0));
+    .filter((r) => (kind === 'losers' ? r.losses > 0 : kind === 'games' ? r.games > 0 : r.wins > 0));
 }
 
 export async function sendAction(code: string, uid: string, action: Action): Promise<void> {
@@ -419,5 +419,66 @@ export function watchRoom(code: string, cb: (room: Room | null) => void, onError
     roomRef(code),
     (snap) => cb(snap.exists() ? (snap.data() as Room) : null),
     (e) => onError?.(e),
+  );
+}
+
+// ---------- painel do administrador ----------
+// Cada aparelho guarda em kozelUsers/{uid} quem é, por onde entra e quanto joga.
+// Só a conta Google do administrador consegue ler (regra no Firestore).
+export const ADMIN_EMAIL = 'alexandre.almeida406@gmail.com';
+const USERS = 'kozelUsers';
+
+export interface UserInfo {
+  name: string;
+  avatar: string;
+  photo: string;
+  google: boolean;
+  email: string;
+  platform: string; // android | ios | web | site-iphone | site-android | computador
+}
+
+/** Marca "estou com o app aberto" (ao abrir e a cada minuto). */
+export async function trackUser(uid: string, info: UserInfo, opened: boolean): Promise<void> {
+  const now = Date.now();
+  await setDoc(
+    doc(db, USERS, uid),
+    {
+      ...info,
+      lastSeen: now,
+      ...(opened ? { opens: increment(1) } : {}),
+    },
+    { merge: true },
+  );
+}
+
+/** Soma uma partida iniciada (contra bots ou online). */
+export async function countGame(uid: string, kind: 'botGames' | 'onlineGames'): Promise<void> {
+  await setDoc(doc(db, USERS, uid), { [kind]: increment(1), lastGameAt: Date.now() }, { merge: true });
+}
+
+export interface AdminUser extends Partial<UserInfo> {
+  uid: string;
+  lastSeen?: number;
+  opens?: number;
+  botGames?: number;
+  onlineGames?: number;
+  lastGameAt?: number;
+}
+
+/** Ao vivo: todos os jogadores (mais recentes primeiro). */
+export function watchUsers(cb: (u: AdminUser[]) => void, onErr: (e: Error) => void): () => void {
+  return onSnapshot(
+    query(collection(db, USERS), orderBy('lastSeen', 'desc'), limit(300)),
+    (snap) => cb(snap.docs.map((d) => ({ uid: d.id, ...(d.data() as any) }))),
+    onErr,
+  );
+}
+
+/** Ao vivo: mesas abertas ou em jogo. */
+export function watchLiveRooms(cb: (r: Room[]) => void, onErr: (e: Error) => void): () => void {
+  return onSnapshot(
+    query(collection(db, 'kozelRooms'), orderBy('createdAt', 'desc'), limit(40)),
+    (snap) => cb(snap.docs.map((d) => d.data() as Room)),
+    onErr,
   );
 }

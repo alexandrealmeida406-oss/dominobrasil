@@ -8,6 +8,9 @@ import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
   getRoom,
+  ADMIN_EMAIL,
+  countGame,
+  trackUser,
   isAway,
   markAway,
   presence,
@@ -32,6 +35,7 @@ import LobbyScreen from './src/kozel/screens/LobbyScreen';
 import GameScreen from './src/kozel/screens/GameScreen';
 import LocalGame from './src/kozel/screens/LocalGame';
 import RankingScreen from './src/kozel/screens/RankingScreen';
+import AdminScreen from './src/kozel/screens/AdminScreen';
 import { loadActiveRoom, loadLoginChoice, loadProfile, LoginChoice, Profile, saveActiveRoom, saveLoginChoice, saveProfile } from './src/kozel/storage';
 import LoginScreen from './src/kozel/screens/LoginScreen';
 import { loadTexts } from './src/kozel/texts';
@@ -60,6 +64,7 @@ export default function App() {
   const [room, setRoom] = useState<Room | null>(null);
   const [local, setLocal] = useState<RoomOptions | null>(null); // partida contra bots
   const [ranking, setRanking] = useState(false);
+  const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -103,6 +108,32 @@ export default function App() {
       }
     });
   }, []);
+
+  // ---- painel do administrador: "estou com o app aberto" (ao abrir e a cada minuto) ----
+  const isAdmin = !!google && google.email.toLowerCase() === ADMIN_EMAIL;
+  const platform = (() => {
+    if (Platform.OS !== 'web') return Platform.OS; // app instalado: android / ios
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    if (/iPhone|iPad|iPod/.test(ua)) return 'site-iphone';
+    if (/Android/.test(ua)) return 'site-android';
+    return 'computador';
+  })();
+  const trackedOpen = useRef(false);
+  useEffect(() => {
+    if (!uid || !profileLoaded || !name) return;
+    const info = () => ({ name, avatar: avatar || 'a1', photo: photo || '', google: !!google, email: google?.email ?? '', platform });
+    trackUser(uid, info(), !trackedOpen.current).catch(() => {});
+    trackedOpen.current = true;
+    const id = setInterval(() => trackUser(uid, info(), false).catch(() => {}), 60_000);
+    return () => clearInterval(id);
+  }, [uid, profileLoaded, name, avatar, photo, google?.email]);
+  // conta partida online iniciada (uma vez por mesa)
+  const countedRoom = useRef<string | null>(null);
+  useEffect(() => {
+    if (!uid || !code || !room || room.status === 'lobby' || !room.game || countedRoom.current === code) return;
+    countedRoom.current = code;
+    countGame(uid, 'onlineGames').catch(() => {});
+  }, [uid, code, room?.status]);
 
   // ---- voltar para a partida (app fechado no meio do jogo) ----
   const [resume, setResume] = useState<string | null>(null);
@@ -302,6 +333,13 @@ export default function App() {
   }
 
   // contra bots funciona mesmo sem internet / sem login
+  if (admin && isAdmin)
+    return (
+      <>
+        <StatusBar hidden />
+        <AdminScreen onBack={() => setAdmin(false)} />
+      </>
+    );
   if (ranking)
     return (
       <>
@@ -371,6 +409,7 @@ export default function App() {
           defaultPhoto={photo}
           defaultCode={invite ?? ''}
           onRanking={() => setRanking(true)}
+          onAdmin={isAdmin ? () => setAdmin(true) : undefined}
           google={google}
           onGoogle={loginGoogle}
           onSignOut={() =>
@@ -383,6 +422,7 @@ export default function App() {
           onBots={(p, opt) => {
             remember(p);
             setLocal(opt);
+            if (uid) countGame(uid, 'botGames').catch(() => {});
           }}
           onCreate={(p, opt) =>
             run(async () => {
