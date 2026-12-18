@@ -1,7 +1,7 @@
 // Tela inicial — cartão do modo "Dominó de Ponta" com JOGAR ONLINE / CONTRA BOTS,
 // perfil (avatar + apelido, salvos no celular) e a barra inferior de opções.
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Tile from '../components/Tile';
 import FaceAvatar, { AVATARS } from '../components/avatars';
 import { RoomOptions } from '../online';
@@ -45,7 +45,11 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
   const [mode, setMode] = useState('2x2');
   const okName = name.trim().length >= 2;
   const mesa = code.trim().toUpperCase(); // código da mesa em maiúsculas só na hora de usar
-  const narrow = W < 780;
+  // celular (qualquer tamanho, em pé ou deitado): sempre a barra de cima compacta, para não ficar
+  // trocando de forma; a barra completa ("🏆 RANKING") é só para computador/tela grande
+  const touch =
+    Platform.OS !== 'web' || (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+  const narrow = W < 780 || touch;
   const { aviso } = useTexts(); // recado editável no Firebase (config/textos → aviso) // celular pequeno deitado: barra de cima compacta
   const m = MODES.find((x) => x.key === mode)!;
   const opt: RoomOptions = { capacity: m.capacity, teams: m.teams, target };
