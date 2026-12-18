@@ -12,17 +12,8 @@ const BASE_W = 980;
 
 let k = 1; // ampliação
 let rotated = false; // jogo girado 90° (celular em pé)
-let inset = 0; // faixa da hora/bateria do iPhone (em pé ela não some): o jogo começa abaixo dela
+let inset = 0; // reservado (o iOS já tira a faixa de hora/bateria da área do site)
 
-function safeTop(): number {
-  // mede env(safe-area-inset-top) — a altura da barra de status/notch no iPhone
-  const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;padding-top:env(safe-area-inset-top)';
-  document.body.appendChild(d);
-  const v = parseFloat(getComputedStyle(d).paddingTop) || 0;
-  d.remove();
-  return v;
-}
 
 function isTouch() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
@@ -32,7 +23,8 @@ function apply() {
   const sw = window.innerWidth;
   const sh = window.innerHeight;
   rotated = isTouch() && sh > sw;
-  inset = rotated && document.body ? safeTop() : 0;
+  // o iOS novo já tira a faixa de hora/bateria da área do site; descontar de novo empurrava a tela
+  inset = 0;
   const lw = rotated ? sh - inset : sw; // largura/altura "deitada"
   const lh = rotated ? sw : sh;
   k = Math.max(1, Math.min(2.4, Math.min(lh / BASE_H, lw / BASE_W)));
