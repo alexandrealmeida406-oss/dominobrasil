@@ -48,7 +48,9 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
   // o perfil salvo pode chegar depois da 1ª renderização
   useEffect(() => setName((n) => n || defaultName), [defaultName]);
   useEffect(() => setAvatar((a) => a || defaultAvatar), [defaultAvatar]);
-  useEffect(() => setPhoto((f) => f || defaultPhoto || ''), [defaultPhoto]);
+  useEffect(() => {
+    if (defaultPhoto) setPhoto(defaultPhoto); // ex.: foto do Google ao entrar com a conta
+  }, [defaultPhoto]);
   const profile = (): Profile => ({ name: name.trim(), avatar, photo });
 
   return (

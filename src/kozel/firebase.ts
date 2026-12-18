@@ -52,6 +52,16 @@ export function isGoogleUser(u: FirebaseAuth.User | null): boolean {
   return !!u && u.providerData.some((p) => p.providerId === 'google.com');
 }
 
+/** Nome e foto da conta Google (ao ligar uma conta anônima, eles ficam só em providerData). */
+export function googleInfo(u: FirebaseAuth.User): { name: string; email: string; photo: string } {
+  const g = u.providerData.find((p) => p.providerId === 'google.com');
+  return {
+    name: u.displayName || g?.displayName || '',
+    email: u.email || g?.email || '',
+    photo: u.photoURL || g?.photoURL || '',
+  };
+}
+
 export function watchUser(cb: (u: FirebaseAuth.User | null) => void): () => void {
   return FirebaseAuth.onAuthStateChanged(auth, cb);
 }
@@ -66,6 +76,9 @@ export async function signInWithGoogle(): Promise<FirebaseAuth.User> {
     if (current && current.isAnonymous) {
       // liga a conta Google ao jogador anônimo atual (mantém o histórico)
       const r = await A.linkWithPopup(current, provider);
+      // copia nome e foto do Google para o perfil principal da conta
+      const g = googleInfo(r.user);
+      await FirebaseAuth.updateProfile(r.user, { displayName: g.name || null, photoURL: g.photo || null }).catch(() => {});
       return r.user;
     }
     const r = await A.signInWithPopup(auth, provider);

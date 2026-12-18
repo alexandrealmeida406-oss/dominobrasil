@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StatusBar, View } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { ensureSignedIn, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
+import { ensureSignedIn, googleInfo, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
@@ -30,7 +30,8 @@ import { initAds } from './src/kozel/ads';
 
 export default function App() {
   const [uid, setUid] = useState<string | null>(null);
-  const [google, setGoogle] = useState<{ name: string; email: string } | null>(null);
+  const [google, setGoogle] = useState<{ name: string; email: string; photo: string } | null>(null);
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('');
   const [photo, setPhoto] = useState('');
@@ -54,6 +55,7 @@ export default function App() {
         setAvatar(p.avatar);
         setPhoto(p.photo ?? '');
       } else setAvatar('a1');
+      setProfileLoaded(true);
     });
   }, []);
   const remember = (p: Profile) => {
@@ -70,23 +72,28 @@ export default function App() {
     return watchUser((u) => {
       if (!u) return;
       setUid(u.uid);
-      setGoogle(isGoogleUser(u) ? { name: u.displayName ?? '', email: u.email ?? '' } : null);
+      setGoogle(isGoogleUser(u) ? googleInfo(u) : null);
     });
   }, []);
 
   async function loginGoogle(current: Profile) {
     await run(async () => {
-      const u = await signInWithGoogle();
-      // primeira vez com Google: aproveita o nome e a foto da conta, se o jogador ainda não tiver
-      const first = (u.displayName ?? '').split(' ')[0].slice(0, 14);
+      const g = googleInfo(await signInWithGoogle());
+      // com Google, a foto da conta entra no lugar do avatar (o jogador ainda pode trocar depois)
       const p: Profile = {
-        name: current.name.trim().length >= 2 ? current.name.trim() : first,
+        name: current.name.trim().length >= 2 ? current.name.trim() : g.name.split(' ')[0].slice(0, 14),
         avatar: current.avatar || 'a1',
-        photo: current.photo || u.photoURL || '',
+        photo: g.photo || current.photo || '',
       };
       remember(p);
     });
   }
+
+  // já logado com Google e ainda sem foto no perfil (ex.: entrou antes desta correção): usa a do Google
+  useEffect(() => {
+    if (!profileLoaded || !google?.photo || photo) return;
+    remember({ name: name || google.name.split(' ')[0].slice(0, 14), avatar: avatar || 'a1', photo: google.photo });
+  }, [profileLoaded, google?.photo]);
 
   useEffect(() => {
     if (!code) return;
