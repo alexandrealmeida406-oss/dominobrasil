@@ -57,6 +57,12 @@
             "extraProguardRules": "-keep class androidx.work.** { *; }\n-keep class * extends androidx.room.RoomDatabase { *; }\n-keep class androidx.room.** { *; }"
           }
         }
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.535983953306-5k6t7jv8f3m3m97j1kj1avse8bsienf3"
+        }
       ]
     ]
   }
