@@ -99,9 +99,8 @@ export default function App() {
   // ---- voltar para a partida (app fechado no meio do jogo) ----
   const [resume, setResume] = useState<string | null>(null);
   const resumeChecked = useRef(false);
-  // tela de entrada: só para quem nunca escolheu nem jogou, ou logo depois de clicar em Sair
-  const [forceGate, setForceGate] = useState(false);
-  const gateNeeded = googleLoginAvailable && !choice && !google && (!name || forceGate);
+  // aparece uma vez para quem ainda não escolheu (mesmo quem já jogava com apelido); depois só após Sair
+  const gateNeeded = googleLoginAvailable && !choice && !google;
   const ready = !!uid && profileLoaded && choice !== undefined && !gateNeeded;
   useEffect(() => {
     if (!ready || resumeChecked.current) return;
@@ -146,7 +145,6 @@ export default function App() {
       remember(p);
       setChoice('google');
       saveLoginChoice('google');
-      setForceGate(false);
     });
   }
 
@@ -233,7 +231,6 @@ export default function App() {
           error={error}
           onGoogle={() => loginGoogle({ name, avatar, photo })}
           onGuest={() => {
-            setForceGate(false);
             setChoice('guest');
             saveLoginChoice('guest');
           }}
@@ -277,7 +274,6 @@ export default function App() {
               await signOutGoogle();
               setChoice(null); // volta para a tela de entrada
               saveLoginChoice(null);
-              setForceGate(true);
             })
           }
           onBots={(p, opt) => {
