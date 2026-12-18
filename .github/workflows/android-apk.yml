@@ -1,0 +1,67 @@
+# Monta o APK do Android de graça aqui no GitHub (sem conta Expo).
+# Dispara quando alguém envia uma etiqueta "apk-..." (ex.: apk-1) ou pelo botão
+# "Run workflow" na aba Actions. O APK fica em Releases, com link fixo:
+# https://github.com/alexandrealmeida406-oss/dominobrasil/releases/latest/download/DominoDePonta.apk
+name: APK Android
+
+on:
+  push:
+    tags: ['apk-*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # as duas chaves ficam em Settings → Secrets and variables → Actions
+      EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+      EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: domino-app-c02c4
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: domino-app-c02c4.firebaseapp.com
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '535983953306'
+      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: domino-app-c02c4.firebasestorage.app
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Chaves do Firebase
+        run: node scripts/firebase-config-from-env.mjs
+
+      - name: Gerar projeto Android (expo prebuild)
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Montar APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Renomear
+        run: cp android/app/build/outputs/apk/release/app-release.apk DominoDePonta.apk && ls -lh DominoDePonta.apk
+
+      - name: Publicar em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('apk-run-{0}', github.run_number) }}
+          name: Dominó de Ponta — Android
+          body: |
+            APK do Dominó de Ponta para Android.
+            Baixe o arquivo DominoDePonta.apk abaixo e abra no celular
+            (o Android vai pedir para permitir a instalação deste app).
+          files: DominoDePonta.apk
+          make_latest: true
