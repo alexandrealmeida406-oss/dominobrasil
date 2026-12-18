@@ -48,6 +48,17 @@ O site sai em **https://domino-app-c02c4.web.app**.
 3. O Firebase mostra os registros (TXT e A). Cadastre-os no registro.br, em **DNS → Editar zona**.
 4. Em algumas horas o site abre no seu domínio, com cadeado (HTTPS) grátis.
 
+## 3b. Publicar no Cloudflare (alternativa grátis, publica sozinho a cada envio ao GitHub)
+
+O repositório já está ligado ao Cloudflare (projeto **dominobrasil3**). O `wrangler.jsonc` já diz como montar o site.
+1. dash.cloudflare.com → **Workers & Pages → dominobrasil3 → Settings → Build**.
+2. **Variables (build):** cadastre as 6 chaves do Firebase, com os mesmos valores do seu `firebaseConfig.ts`:
+   `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID`.
+3. **Deploy command:** `npx wrangler deploy`. A montagem do site (`npm run web:build`) já roda junto.
+4. Em **Deployments**, clique em **Retry**. O site sai em `dominobrasil3.<sua-conta>.workers.dev`.
+5. No Firebase, em **Authentication → Configurações → Domínios autorizados**, adicione esse endereço e, depois, o seu domínio.
+6. **Domínio próprio:** em **Settings → Domains & Routes → Add → Custom domain**. Antes, no registro.br, aponte o domínio para os servidores DNS que o Cloudflare indicar.
+
 ## 4. Android
 
 - **Testar agora:** Expo Go no Android, lendo o mesmo QR code.

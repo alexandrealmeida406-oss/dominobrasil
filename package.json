@@ -28,7 +28,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "web:build": "expo export --platform web --output-dir dist",
+    "web:build": "node scripts/firebase-config-from-env.mjs && expo export --platform web --output-dir dist",
     "web:deploy": "npm run web:build && firebase deploy --only hosting",
     "rules:deploy": "firebase deploy --only firestore:rules",
     "android:apk": "eas build --platform android --profile preview",
