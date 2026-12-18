@@ -1,7 +1,7 @@
 # Monta o APK do Android de graça aqui no GitHub (sem conta Expo).
 # Dispara quando alguém envia uma etiqueta "apk-..." (ex.: apk-1) ou pelo botão
 # "Run workflow" na aba Actions. O APK fica em Releases, com link fixo:
-# https://github.com/alexandrealmeida406-oss/dominobrasil/releases/latest/download/DominoDePonta.apk
+# https://github.com/alexandrealmeida406-oss/dominobrasil/releases/latest/download/DominoAlmeida.apk
 name: APK Android
 
 on:
@@ -52,7 +52,7 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 
       - name: Renomear
-        run: cp android/app/build/outputs/apk/release/app-release.apk DominoDePonta.apk && ls -lh DominoDePonta.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk DominoAlmeida.apk && ls -lh DominoAlmeida.apk
 
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
@@ -61,7 +61,7 @@ jobs:
           name: Dominó Almeida — Android
           body: |
             APK do Dominó Almeida para Android.
-            Baixe o arquivo DominoDePonta.apk abaixo e abra no celular
+            Baixe o arquivo DominoAlmeida.apk abaixo e abra no celular
             (o Android vai pedir para permitir a instalação deste app).
-          files: DominoDePonta.apk
+          files: DominoAlmeida.apk
           make_latest: true
