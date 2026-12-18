@@ -66,8 +66,8 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
       <View style={[styles.glow, { width: W, height: H * 0.9, left: 0, top: -H * 0.2, borderRadius: W }]} />
 
       {/* topo: perfil + entrar com código */}
-      <View style={[styles.topBar, { height: H * 0.15 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View style={[styles.topBar, { minHeight: H * 0.15 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
           <Pressable onPress={() => setPicker(true)} style={styles.avatarBtn}>
             <FaceAvatar id={avatar} photo={photo} size={H * 0.11} />
             <View style={styles.editDot}>
@@ -79,17 +79,16 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
             <TextInput value={name} onChangeText={setName} placeholder="Seu nome" placeholderTextColor="#9a8fb0" style={[styles.input, narrow && styles.inputNarrow]} maxLength={14} />
           </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable onPress={onRanking} style={[styles.rankBtn, narrow && { paddingHorizontal: 8 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, marginHorizontal: 6 }}>
+          <Pressable onPress={onRanking} hitSlop={10} style={[styles.rankBtn, narrow && { paddingHorizontal: 12, paddingVertical: 8 }]}>
             <Text style={[styles.rankTxt, narrow && { fontSize: 13 }]}>{narrow ? '🏆' : '🏆 RANKING'}</Text>
           </Pressable>
           {googleLoginAvailable &&
             (google ? (
               <View style={styles.account}>
-                <Text style={styles.accountTxt}>
-                  ✓ {(google.name || google.email).split(' ')[0]}
-                </Text>
-                <Pressable onPress={onSignOut} disabled={busy}>
+                {!narrow && <Text style={styles.accountTxt}>✓ {(google.name || google.email).split(' ')[0]}</Text>}
+                {narrow && <Text style={styles.accountTxt}>✓</Text>}
+                <Pressable onPress={onSignOut} disabled={busy} hitSlop={8}>
                   <Text style={styles.accountOut}>Sair</Text>
                 </Pressable>
               </View>
@@ -99,7 +98,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
                   <Text style={styles.googleG}>G</Text>
                   <Text style={styles.googleTxt}>{narrow ? 'Entrar' : 'Entrar com Google'}</Text>
                 </Pressable>
-                <Text style={styles.anonTxt}>ou jogue sem conta</Text>
+                {!narrow && <Text style={styles.anonTxt}>ou jogue sem conta</Text>}
               </View>
             ))}
         </View>
