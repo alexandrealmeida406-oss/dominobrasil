@@ -13,9 +13,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Dominó" />
     <style id="expo-reset">
-      html, body { height: 100%; background: #2b1838; }
-      body { overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
-      #root { display: flex; height: 100%; flex: 1; }
+      /* ocupa a tela inteira do celular, inclusive atrás da barra de status e do "queixo" do iPhone */
+      html, body { margin: 0; height: 100%; background: #2b1838; }
+      html { height: 100dvh; }
+      body { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      #root { display: flex; position: absolute; inset: 0; flex: 1; }
     </style>
   </head>
   <body>
