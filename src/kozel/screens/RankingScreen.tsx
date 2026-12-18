@@ -6,8 +6,8 @@ import { fetchRanking, RankKind, RankRow } from '../online';
 
 const TABS: { key: RankKind; label: string; icon: string }[] = [
   { key: 'pairs', label: 'Duplas', icon: '🤝' },
-  { key: 'winners', label: 'Mais vencedores', icon: '🏆' },
-  { key: 'losers', label: 'Maiores perdedores', icon: '😭' },
+  { key: 'winners', label: 'Vencedores', icon: '🏆' },
+  { key: 'losers', label: 'Perdedores', icon: '😭' },
   { key: 'games', label: 'Mais jogaram', icon: '🔥' },
 ];
 const MEDAL = ['🥇', '🥈', '🥉'];
