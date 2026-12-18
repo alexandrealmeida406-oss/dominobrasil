@@ -249,8 +249,14 @@ export default function App() {
   }
 
   const exit = () => {
-    saveActiveRoom(null);
+    // saiu no meio da partida: a mesa continua guardada e, ao reabrir, pergunta se quer voltar
+    const live = !!room?.game && room.status !== 'lobby' && room.game.phase !== 'gameOver';
+    if (!live) saveActiveRoom(null);
     if (code && uid) leaveRoom(code, uid).catch(() => {});
+    if (live && code) {
+      resumeChecked.current = true;
+      setResume(code); // já oferece voltar na tela inicial
+    }
     setCode(null);
     setRoom(null);
   };
