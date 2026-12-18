@@ -1,6 +1,6 @@
 // Dominó de Ponta — tela raiz: Início → (Contra bots | Online: Espera "VS" → Mesa).
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StatusBar, View } from 'react-native';
+import { ActivityIndicator, Platform, StatusBar, View } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { ensureSignedIn, googleInfo, googleLoginAvailable, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
@@ -33,6 +33,12 @@ export default function App() {
   const [uid, setUid] = useState<string | null>(null);
   const [google, setGoogle] = useState<{ name: string; email: string; photo: string } | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  // convite do WhatsApp: domino.bolaocopa.com/?mesa=ABCDE leva direto para a mesa
+  const [invite, setInvite] = useState<string | null>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+    const c = new URLSearchParams(window.location.search).get('mesa');
+    return c ? c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) : null;
+  });
   // tela de entrada (Google ou visitante) antes do jogo; só no site, onde o Google funciona
   const [choice, setChoice] = useState<LoginChoice | null | undefined>(undefined);
   useEffect(() => {
@@ -81,6 +87,20 @@ export default function App() {
       setGoogle(isGoogleUser(u) ? googleInfo(u) : null);
     });
   }, []);
+
+  // entra sozinho na mesa do convite assim que o jogador estiver pronto (logado e com apelido)
+  useEffect(() => {
+    if (!invite || invite.length !== 5 || !uid || !profileLoaded || code) return;
+    if (googleLoginAvailable && !choice && !google) return; // ainda na tela de entrada
+    if (name.trim().length < 2) return; // sem apelido: o código fica preenchido na tela inicial
+    const c = invite;
+    setInvite(null);
+    if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
+    run(async () => {
+      await joinRoom(c, { uid, name, avatar, photo });
+      setCode(c);
+    });
+  }, [invite, uid, profileLoaded, choice, google, name]);
 
   async function loginGoogle(current: Profile) {
     await run(async () => {
@@ -206,6 +226,7 @@ export default function App() {
           defaultName={name}
           defaultAvatar={avatar}
           defaultPhoto={photo}
+          defaultCode={invite ?? ''}
           onRanking={() => setRanking(true)}
           google={google}
           onGoogle={loginGoogle}

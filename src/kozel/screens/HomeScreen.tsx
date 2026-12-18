@@ -16,6 +16,7 @@ interface Props {
   defaultName: string;
   defaultAvatar: string;
   defaultPhoto?: string;
+  defaultCode?: string;
   onCreate: (p: Profile, opt: RoomOptions) => void;
   onJoin: (p: Profile, code: string) => void;
   onBots: (p: Profile, opt: RoomOptions) => void;
@@ -31,14 +32,14 @@ const MODES = [
   { key: '4', label: '4', capacity: 4 as const, teams: false },
 ];
 
-export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, onCreate, onJoin, onBots, onRanking, google, onGoogle, onSignOut }: Props) {
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onRanking, google, onGoogle, onSignOut }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
   const [photo, setPhoto] = useState(defaultPhoto ?? '');
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(defaultCode ?? ''); // vem preenchido quando chega por convite
   const target = 4; // raio de 4
   const [mode, setMode] = useState('2x2');
   const okName = name.trim().length >= 2;
@@ -146,7 +147,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
       </View>
       {/* avisos acima da barra de baixo (antes ficavam escondidos atrás dela) */}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: H * 0.275, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
-        {!okName && <Text style={styles.hint}>Digite seu apelido para jogar</Text>}
+        {!okName && <Text style={styles.hint}>{code.length === 5 ? `Digite seu apelido e toque ENTRAR para ir à mesa ${code}` : 'Digite seu apelido para jogar'}</Text>}
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
 

@@ -1,7 +1,7 @@
 // Tela de espera "VS" — cadeiras vazias girando até a mesa encher. Sem cronômetro:
 // a mesa espera os amigos o tempo que for, e o dono aperta "Completar com bots" quando quiser.
 import React from 'react';
-import { ActivityIndicator, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Avatar } from '../components/Seat';
 import Tile from '../components/Tile';
 import { Room } from '../online';
@@ -12,6 +12,20 @@ interface Props {
   error: string | null;
   onLeave: () => void;
   onFillBots: () => void;
+}
+
+const SITE = 'https://domino.bolaocopa.com';
+
+/** Abre o WhatsApp com o convite pronto: o link já leva o amigo direto para esta mesa. */
+async function inviteWhatsApp(code: string) {
+  const msg = `Bora jogar Dominó de Ponta! 🁫 Entra na minha mesa: ${SITE}/?mesa=${code}  (código ${code})`;
+  const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  try {
+    if (Platform.OS === 'web') window.open(url, '_blank');
+    else await Linking.openURL(url);
+  } catch {
+    Share.share({ message: msg }).catch(() => {});
+  }
 }
 
 export default function LobbyScreen({ room, uid, error, onLeave, onFillBots }: Props) {
@@ -51,11 +65,18 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots }: P
   const teams = cap === 4 && room.teams;
   return (
     <View style={styles.root}>
-      <Pressable onPress={() => Share.share({ message: `Bora jogar Dominó de Ponta! Código da mesa: ${room.code}` })} style={styles.prize}>
-        <Text style={styles.prizeTxt}>Mesa </Text>
-        <Text style={[styles.prizeTxt, { color: '#ffd84a', letterSpacing: 3 }]}>{room.code}</Text>
-        <Text style={styles.prizeSmall}>  · raio de {room.target} · toque para convidar</Text>
-      </Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+        <View style={styles.prize}>
+          <Text style={styles.prizeTxt}>Mesa </Text>
+          <Text style={[styles.prizeTxt, { color: '#ffd84a', letterSpacing: 3 }]}>{room.code}</Text>
+          <Text style={styles.prizeSmall}>  · raio de {room.target}</Text>
+        </View>
+        {room.players.length < cap && (
+          <Pressable onPress={() => inviteWhatsApp(room.code)} style={styles.wa}>
+            <Text style={styles.waTxt}>📲 CONVIDAR NO WHATSAPP</Text>
+          </Pressable>
+        )}
+      </View>
 
       <View style={[styles.table, { width: W * 0.78, height: H * 0.62, borderRadius: H * 0.31 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -86,7 +107,9 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots }: P
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#161420', alignItems: 'center', justifyContent: 'center' },
-  prize: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1d2140', paddingHorizontal: 22, paddingVertical: 8, borderRadius: 4, marginBottom: 10 },
+  prize: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1d2140', paddingHorizontal: 18, paddingVertical: 8, borderRadius: 6 },
+  wa: { marginLeft: 10, backgroundColor: '#25D366', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 9, borderBottomWidth: 4, borderBottomColor: '#128C4A' },
+  waTxt: { color: '#fff', fontWeight: '900', fontSize: 16 },
   prizeTxt: { color: '#fff', fontWeight: '900', fontSize: 20 },
   prizeSmall: { color: '#aab', fontSize: 12 },
   table: { backgroundColor: '#123524', borderWidth: 6, borderColor: '#3a2216', alignItems: 'center', justifyContent: 'center' },
