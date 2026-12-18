@@ -49,10 +49,47 @@ jobs:
 
       - name: Montar APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
 
       - name: Renomear
         run: cp android/app/build/outputs/apk/release/app-release.apk DominoAlmeida.apk && ls -lh DominoAlmeida.apk
+
+      - name: Liberar KVM (emulador)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Testar o APK num Android virtual (abre o app e guarda o log)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb install -r DominoAlmeida.apk
+            adb logcat -c
+            adb shell monkey -p br.com.clubedomino.app -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb shell screencap -p /sdcard/tela.png && adb pull /sdcard/tela.png tela.png || true
+            adb logcat -d -b crash > crash.txt || true
+            adb logcat -d -v brief '*:E' 'ReactNativeJS:V' 'AndroidRuntime:V' > log.txt || true
+            echo "===== CRASH =====" ; cat crash.txt
+            echo "===== ERROS / JS =====" ; tail -n 200 log.txt
+            echo "===== APP RODANDO? =====" ; adb shell pidof br.com.clubedomino.app || echo "APP NAO ESTA RODANDO"
+
+      - name: Guardar log e tela do teste
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: teste-android
+          path: |
+            crash.txt
+            log.txt
+            tela.png
+          if-no-files-found: ignore
 
       - name: Publicar em Releases
         uses: softprops/action-gh-release@v2
