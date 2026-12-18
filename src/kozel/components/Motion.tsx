@@ -1,0 +1,196 @@
+// Peças animadas da mesa: pedra que voa até a ponta, pedra da mão (arrastar,
+// tocar, entrar na distribuição/compra) e pedras viradas voando até os avatares.
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, PanResponder, View } from 'react-native';
+import Tile from './Tile';
+
+import * as Haptics from 'expo-haptics';
+
+// vibração leve ao encaixar a pedra
+export const haptic = (kind: 'light' | 'success' = 'light') => {
+  try {
+    if (kind === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  } catch {}
+};
+
+/** Pedra na corrente. Se `from` vier preenchido, ela voa de lá (deslocamento em px) até o lugar. */
+export function ChainTile({
+  a,
+  b,
+  size,
+  horizontal,
+  left,
+  top,
+  from,
+}: {
+  a: number;
+  b: number;
+  size: number;
+  horizontal: boolean;
+  left: number;
+  top: number;
+  from: { dx: number; dy: number; vertical: boolean } | null;
+}) {
+  const t = useRef(new Animated.Value(from ? 0 : 1)).current;
+  useEffect(() => {
+    if (!from) return;
+    Animated.timing(t, { toValue: 1, duration: 680, easing: Easing.bezier(0.25, 0.1, 0.25, 1), useNativeDriver: true }).start(() => haptic());
+  }, []);
+  const startRot = from && from.vertical && horizontal ? '-90deg' : '0deg';
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        left,
+        top,
+        zIndex: from ? 30 : 1,
+        transform: [
+          { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [from?.dx ?? 0, 0] }) },
+          { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [from?.dy ?? 0, 0] }) },
+          { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [startRot, '0deg'] }) },
+          { scale: t.interpolate({ inputRange: [0, 0.5, 0.85, 1], outputRange: [1.12, 1.18, 1.03, 1] }) },
+        ],
+      }}
+    >
+      <Tile a={a} b={b} size={size} horizontal={horizontal} />
+    </Animated.View>
+  );
+}
+
+/** Pedra da mão: toca para jogar, arrasta até a ponta, entra animada (distribuição / compra). */
+export function HandTile({
+  a,
+  b,
+  size,
+  bright,
+  selected,
+  enter,
+  onTap,
+  onDragStart,
+  onDragEnd,
+  onDrop,
+}: {
+  a: number;
+  b: number;
+  size: number;
+  bright: boolean;
+  selected: boolean;
+  enter: { dx: number; dy: number; delay: number } | null;
+  onTap: () => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDrop: (x: number, y: number) => boolean; // true = jogou
+}) {
+  const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const lift = useRef(new Animated.Value(0)).current;
+  const enterT = useRef(new Animated.Value(enter ? 0 : 1)).current;
+  const props = useRef({ bright, onTap, onDragStart, onDragEnd, onDrop });
+  props.current = { bright, onTap, onDragStart, onDragEnd, onDrop };
+  const dragging = useRef(false);
+
+  useEffect(() => {
+    if (!enter) return;
+    Animated.timing(enterT, { toValue: 1, duration: 650, delay: enter.delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, []);
+
+  useEffect(() => {
+    Animated.spring(lift, { toValue: selected ? 1 : 0, useNativeDriver: true, friction: 9, tension: 50 }).start();
+  }, [selected]);
+
+  const responder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
+      onPanResponderGrant: () => {
+        dragging.current = false;
+      },
+      onPanResponderMove: (_, g) => {
+        if (!props.current.bright) return;
+        if (!dragging.current && Math.abs(g.dx) + Math.abs(g.dy) > 8) {
+          dragging.current = true;
+          props.current.onDragStart();
+        }
+        if (dragging.current) pan.setValue({ x: g.dx, y: g.dy });
+      },
+      onPanResponderRelease: (_, g) => {
+        if (!dragging.current) {
+          props.current.onTap();
+          return;
+        }
+        dragging.current = false;
+        const played = props.current.onDrop(g.moveX, g.moveY);
+        props.current.onDragEnd();
+        if (!played) Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, friction: 9, tension: 45 }).start();
+      },
+      onPanResponderTerminate: () => {
+        dragging.current = false;
+        props.current.onDragEnd();
+        Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, friction: 9, tension: 45 }).start();
+      },
+    }),
+  ).current;
+
+  return (
+    <Animated.View
+      {...responder.panHandlers}
+      style={{
+        zIndex: 40,
+        opacity: enterT.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
+        transform: [
+          { translateX: Animated.add(pan.x, enterT.interpolate({ inputRange: [0, 1], outputRange: [enter?.dx ?? 0, 0] })) },
+          {
+            translateY: Animated.add(
+              Animated.add(pan.y, enterT.interpolate({ inputRange: [0, 1], outputRange: [enter?.dy ?? 0, 0] })),
+              lift.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.35] }),
+            ),
+          },
+          { rotate: enterT.interpolate({ inputRange: [0, 1], outputRange: [enter ? '-25deg' : '0deg', '0deg'] }) },
+        ],
+      }}
+    >
+      <Tile a={a} b={b} size={size} tone={bright ? 'bright' : 'dim'} glow={selected} />
+    </Animated.View>
+  );
+}
+
+/** Pedra virada voando de um ponto a outro (distribuição para os adversários, compra do monte). */
+export function FlyingBack({ from, to, size, delay, horizontal }: { from: { x: number; y: number }; to: { x: number; y: number }; size: number; delay: number; horizontal?: boolean }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 650, delay, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
+  }, []);
+  const w = horizontal ? size * 2 : size;
+  const h = horizontal ? size : size * 2;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: from.x - w / 2,
+        top: from.y - h / 2,
+        zIndex: 35,
+        opacity: t.interpolate({ inputRange: [0, 0.1, 0.85, 1], outputRange: [0, 1, 1, 0] }),
+        transform: [
+          { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, to.x - from.x] }) },
+          { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, to.y - from.y] }) },
+          { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '120deg'] }) },
+          { scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }) },
+        ],
+      }}
+    >
+      <View>
+        <Tile a={0} b={0} size={size} faceDown horizontal={horizontal} />
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Algo que entra com "pulo" (faixas, banners). */
+export function PopIn({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(t, { toValue: 1, delay, useNativeDriver: true, friction: 7, tension: 40 }).start();
+  }, []);
+  return <Animated.View style={{ opacity: t, transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>{children}</Animated.View>;
+}

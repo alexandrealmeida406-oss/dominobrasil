@@ -1,0 +1,117 @@
+// Ranking: Duplas · Mais vencedores · Maiores perdedores (jogos online).
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import FaceAvatar from '../components/avatars';
+import { fetchRanking, RankKind, RankRow } from '../online';
+
+const TABS: { key: RankKind; label: string; icon: string }[] = [
+  { key: 'pairs', label: 'Duplas', icon: '🤝' },
+  { key: 'winners', label: 'Mais vencedores', icon: '🏆' },
+  { key: 'losers', label: 'Maiores perdedores', icon: '😭' },
+];
+const MEDAL = ['🥇', '🥈', '🥉'];
+
+export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { uid: string | null; onBack: () => void; loader?: (k: RankKind) => Promise<RankRow[]> }) {
+  const { height: H } = useWindowDimensions();
+  const [tab, setTab] = useState<RankKind>('pairs');
+  const [rows, setRows] = useState<RankRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setRows(null);
+    setError(null);
+    loader(tab)
+      .then((r) => alive && setRows(r))
+      .catch((e) => alive && setError(e?.message ?? 'Sem conexão'));
+    return () => {
+      alive = false;
+    };
+  }, [tab]);
+
+  const losers = tab === 'losers';
+  const av = H * 0.1;
+
+  return (
+    <View style={styles.root}>
+      <View style={styles.header}>
+        <Pressable onPress={onBack} style={styles.back}>
+          <Text style={styles.backTxt}>‹ Voltar</Text>
+        </Pressable>
+        <Text style={styles.title}>Ranking</Text>
+        <View style={styles.tabs}>
+          {TABS.map((t) => (
+            <Pressable key={t.key} onPress={() => setTab(t.key)} style={[styles.tab, tab === t.key && styles.tabOn]}>
+              <Text style={[styles.tabTxt, tab === t.key && { color: '#fff' }]}>
+                {t.icon} {t.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {!rows && !error && <ActivityIndicator color="#ffd84a" style={{ marginTop: 30 }} />}
+      {error && <Text style={styles.empty}>Não consegui carregar o ranking ({error}).</Text>}
+      {rows && rows.length === 0 && (
+        <Text style={styles.empty}>Ainda não tem ninguém aqui. Termine uma partida online (raio de 4) para entrar no ranking!</Text>
+      )}
+      {rows && rows.length > 0 && (
+        <FlatList
+          data={rows}
+          keyExtractor={(r) => r.id}
+          contentContainerStyle={{ paddingHorizontal: '6%', paddingBottom: 20 }}
+          renderItem={({ item, index }) => {
+            const mine = uid !== null && item.id.split('__').includes(uid);
+            const pct = item.games ? Math.round(((losers ? item.losses : item.wins) / item.games) * 100) : 0;
+            return (
+              <View style={[styles.row, mine && styles.rowMine]}>
+                <Text style={styles.pos}>{index < 3 ? MEDAL[index] : `${index + 1}º`}</Text>
+                <View style={{ flexDirection: 'row' }}>
+                  {item.avatars.map((a, i) => (
+                    <View key={i} style={{ marginLeft: i ? -av * 0.25 : 0, borderRadius: av, borderWidth: 2, borderColor: '#1d5a63' }}>
+                      <FaceAvatar id={a} photo={item.photos?.[i]} size={av} />
+                    </View>
+                  ))}
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
+                    {item.names.join(' e ')}
+                    {mine ? '  (você)' : ''}
+                  </Text>
+                  <Text style={styles.sub}>
+                    {item.games} {item.games === 1 ? 'jogo' : 'jogos'} · {pct}% {losers ? 'de derrotas' : 'de vitórias'}
+                    {item.lambretasDadas ? ` · 🛵 deu ${item.lambretasDadas}` : ''}
+                    {item.lambretasLevadas ? ` · levou ${item.lambretasLevadas} lambreta${item.lambretasLevadas > 1 ? 's' : ''}` : ''}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'center', minWidth: 70 }}>
+                  <Text style={[styles.big, losers && { color: '#ff8a7a' }]}>{losers ? item.losses : item.wins}</Text>
+                  <Text style={styles.sub}>{losers ? 'derrotas' : 'vitórias'}</Text>
+                </View>
+              </View>
+            );
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#2b1838' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: '4%', paddingVertical: 8, backgroundColor: 'rgba(10,12,40,0.55)' },
+  back: { paddingVertical: 6, paddingRight: 12 },
+  backTxt: { color: '#cfc6e6', fontWeight: '800', fontSize: 16 },
+  title: { color: '#ffd84a', fontWeight: '900', fontSize: 22, marginRight: 16 },
+  tabs: { flexDirection: 'row', flex: 1, justifyContent: 'flex-end' },
+  tab: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, marginLeft: 6, backgroundColor: 'rgba(255,255,255,0.08)' },
+  tabOn: { backgroundColor: '#2f8fe6' },
+  tabTxt: { color: '#c9c2dc', fontWeight: '800', fontSize: 14 },
+  empty: { color: '#d9d2ea', textAlign: 'center', marginTop: 40, paddingHorizontal: 40, fontSize: 15 },
+  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 12, padding: 8, marginTop: 8 },
+  rowMine: { borderWidth: 2, borderColor: '#ffd84a' },
+  pos: { color: '#fff', fontWeight: '900', fontSize: 20, width: 46, textAlign: 'center' },
+  name: { color: '#fff', fontWeight: '900', fontSize: 16 },
+  sub: { color: '#b9b2cc', fontSize: 12, marginTop: 2 },
+  big: { color: '#7fe39a', fontWeight: '900', fontSize: 24 },
+});

@@ -1,0 +1,239 @@
+// Tela inicial — cartão do modo "Dominó de Ponta" com JOGAR ONLINE / CONTRA BOTS,
+// perfil (avatar + apelido, salvos no celular) e a barra inferior de opções.
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import Tile from '../components/Tile';
+import FaceAvatar, { AVATARS } from '../components/avatars';
+import { RoomOptions } from '../online';
+import { RaioCross } from '../components/Raio';
+import { pickProfilePhoto } from '../photo';
+import { Profile } from '../storage';
+
+interface Props {
+  busy: boolean;
+  error: string | null;
+  defaultName: string;
+  defaultAvatar: string;
+  defaultPhoto?: string;
+  onCreate: (p: Profile, opt: RoomOptions) => void;
+  onJoin: (p: Profile, code: string) => void;
+  onBots: (p: Profile, opt: RoomOptions) => void;
+  onRanking: () => void;
+}
+
+const MODES = [
+  { key: '2', label: '2', capacity: 2 as const, teams: false },
+  { key: '2x2', label: '2X2', capacity: 4 as const, teams: true },
+  { key: '4', label: '4', capacity: 4 as const, teams: false },
+];
+
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, onCreate, onJoin, onBots, onRanking }: Props) {
+  const { width: W, height: H } = useWindowDimensions();
+  const [name, setName] = useState(defaultName);
+  const [avatar, setAvatar] = useState(defaultAvatar);
+  const [photo, setPhoto] = useState(defaultPhoto ?? '');
+  const [photoErr, setPhotoErr] = useState<string | null>(null);
+  const [picker, setPicker] = useState(false);
+  const [code, setCode] = useState('');
+  const target = 4; // raio de 4
+  const [mode, setMode] = useState('2x2');
+  const okName = name.trim().length >= 2;
+  const m = MODES.find((x) => x.key === mode)!;
+  const opt: RoomOptions = { capacity: m.capacity, teams: m.teams, target };
+
+  // o perfil salvo pode chegar depois da 1ª renderização
+  useEffect(() => setName((n) => n || defaultName), [defaultName]);
+  useEffect(() => setAvatar((a) => a || defaultAvatar), [defaultAvatar]);
+  useEffect(() => setPhoto((f) => f || defaultPhoto || ''), [defaultPhoto]);
+  const profile = (): Profile => ({ name: name.trim(), avatar, photo });
+
+  return (
+    <View style={styles.root}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#3a1240' }]} />
+      <View style={[styles.glow, { width: W, height: H * 0.9, left: 0, top: -H * 0.2, borderRadius: W }]} />
+
+      {/* topo: perfil + entrar com código */}
+      <View style={[styles.topBar, { height: H * 0.15 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Pressable onPress={() => setPicker(true)} style={styles.avatarBtn}>
+            <FaceAvatar id={avatar} photo={photo} size={H * 0.11} />
+            <View style={styles.editDot}>
+              <Text style={{ fontSize: 10 }}>✏️</Text>
+            </View>
+          </Pressable>
+          <View style={{ marginLeft: 10 }}>
+            <Text style={styles.fieldLbl}>Apelido</Text>
+            <TextInput value={name} onChangeText={setName} placeholder="Seu nome" placeholderTextColor="#9a8fb0" style={styles.input} maxLength={14} />
+          </View>
+        </View>
+        <Pressable onPress={onRanking} style={styles.rankBtn}>
+          <Text style={styles.rankTxt}>🏆 RANKING</Text>
+        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <TextInput
+            value={code}
+            onChangeText={(t) => setCode(t.toUpperCase())}
+            placeholder="CÓDIGO DA MESA"
+            placeholderTextColor="#9a8fb0"
+            autoCapitalize="characters"
+            maxLength={5}
+            style={[styles.input, { width: 170, minWidth: 150, letterSpacing: 1, textAlign: 'center' }]}
+          />
+          <Pressable
+            disabled={!okName || code.length !== 5 || busy}
+            onPress={() => onJoin(profile(), code)}
+            style={[styles.smallBtn, (!okName || code.length !== 5 || busy) && { opacity: 0.4 }]}
+          >
+            <Text style={styles.smallBtnTxt}>ENTRAR</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* cartão do modo */}
+      <View style={{ alignItems: 'center', marginTop: H * 0.02 }}>
+        <View style={[styles.modeCard, { width: W * 0.24, height: H * 0.54 }]}>
+          <View style={styles.art}>
+            <View style={{ transform: [{ rotate: '-18deg' }], position: 'absolute', left: '14%', top: '16%' }}>
+              <Tile a={6} b={6} size={H * 0.06} />
+            </View>
+            <View style={{ transform: [{ rotate: '14deg' }], position: 'absolute', right: '14%', top: '20%' }}>
+              <Tile a={6} b={3} size={H * 0.052} />
+            </View>
+            <View style={{ transform: [{ rotate: '90deg' }], position: 'absolute', bottom: '6%' }}>
+              <Tile a={3} b={5} size={H * 0.04} />
+            </View>
+          </View>
+          <View style={styles.ribbon}>
+            <Text style={styles.ribbonTxt}>Dominó de Ponta</Text>
+          </View>
+          <Pressable disabled={!okName || busy} onPress={() => onCreate(profile(), opt)} style={[styles.play, { marginTop: 10, marginBottom: 6 }, (!okName || busy) && { opacity: 0.45 }]}>
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.playTxt}>JOGAR ONLINE</Text>}
+          </Pressable>
+          <Pressable disabled={!okName || busy} onPress={() => onBots(profile(), opt)} style={[styles.play, styles.botBtn, (!okName || busy) && { opacity: 0.45 }]}>
+            <Text style={[styles.playTxt, { color: '#fff' }]}>CONTRA BOTS</Text>
+          </Pressable>
+        </View>
+      </View>
+      {/* avisos acima da barra de baixo (antes ficavam escondidos atrás dela) */}
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: H * 0.28, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
+        {!okName && <Text style={styles.hint}>Digite seu apelido para jogar</Text>}
+        {error && <Text style={styles.error}>{error}</Text>}
+      </View>
+
+      {/* barra inferior */}
+      <View style={[styles.bottom, { height: H * 0.27 }]}>
+        <View style={{ alignItems: 'center' }}>
+          <Text style={styles.segTitle}>Placar</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <RaioCross wins={3} size={H * 0.1} />
+            <Text style={[styles.ruleTxt, { marginLeft: 10 }]}>Raio de 4</Text>
+          </View>
+        </View>
+        <View style={{ alignItems: 'center' }}>
+          <Text style={styles.segTitle}>Regra</Text>
+          <Text style={styles.ruleTxt}>Sai o dobre de sena · parceirada</Text>
+        </View>
+        <Segment title="Quantidade dos jogadores" options={MODES.map((x) => x.label)} value={m.label} onChange={(v) => setMode(MODES.find((x) => x.label === v)!.key)} width={W * 0.24} />
+      </View>
+
+      {/* escolha de avatar */}
+      <Modal transparent visible={picker} animationType="fade" supportedOrientations={['landscape']}>
+        <Pressable style={styles.pickBg} onPress={() => setPicker(false)}>
+          <View style={[styles.pickBox, { width: W * 0.62 }]}>
+            <Text style={styles.pickTitle}>Escolha seu avatar</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', marginBottom: 8 }}>
+              <Pressable
+                style={[styles.smallBtn, { marginLeft: 0 }]}
+                onPress={async () => {
+                  setPhotoErr(null);
+                  try {
+                    const f = await pickProfilePhoto();
+                    if (f) {
+                      setPhoto(f);
+                      setPicker(false);
+                    }
+                  } catch (e: any) {
+                    setPhotoErr(e?.message ?? 'Não consegui abrir as fotos');
+                  }
+                }}
+              >
+                <Text style={styles.smallBtnTxt}>📷 USAR MINHA FOTO</Text>
+              </Pressable>
+              {!!photo && (
+                <Pressable style={[styles.smallBtn, { backgroundColor: '#6a6478', borderBottomColor: '#4a4458' }]} onPress={() => setPhoto('')}>
+                  <Text style={styles.smallBtnTxt}>Tirar foto</Text>
+                </Pressable>
+              )}
+            </View>
+            {photoErr && <Text style={{ color: '#ff8a80', textAlign: 'center', marginBottom: 6 }}>{photoErr}</Text>}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+              {AVATARS.map((a) => (
+                <Pressable
+                  key={a.id}
+                  onPress={() => {
+                    setAvatar(a.id);
+                    setPhoto('');
+                    setPicker(false);
+                  }}
+                  style={[styles.pickItem, a.id === avatar && !photo && styles.pickOn]}
+                >
+                  <FaceAvatar id={a.id} size={H * 0.15} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+function Segment({ title, options, value, onChange, width }: { title: string; options: string[]; value: string; onChange: (v: string) => void; width: number }) {
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Text style={styles.segTitle}>{title}</Text>
+      <View style={[styles.seg, { width }]}>
+        {options.map((o) => (
+          <Pressable key={o} onPress={() => onChange(o)} style={[styles.segItem, o === value && styles.segOn]}>
+            <Text style={[styles.segTxt, o === value && { color: '#fff' }]}>{o}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, overflow: 'hidden' },
+  glow: { position: 'absolute', backgroundColor: '#a0185a', opacity: 0.35 },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: '4%', backgroundColor: 'rgba(10,12,40,0.55)' },
+  avatarBtn: { borderWidth: 3, borderColor: '#1d5a63', borderRadius: 100 },
+  editDot: { position: 'absolute', right: -4, bottom: -2, backgroundColor: '#fff', borderRadius: 10, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
+  fieldLbl: { color: '#cfc6e6', fontSize: 11, marginBottom: 2 },
+  input: { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, minWidth: 170, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
+  rankTxt: { color: '#3a2400', fontWeight: '900', fontSize: 15 },
+  smallBtn: { marginLeft: 8, backgroundColor: '#2f8fe6', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 3, borderBottomColor: '#1a5fa6' },
+  smallBtnTxt: { color: '#fff', fontWeight: '900' },
+  modeCard: { backgroundColor: '#24485a', borderRadius: 12, borderWidth: 3, borderColor: '#6fb3c9', alignItems: 'center', overflow: 'visible' },
+  art: { width: '86%', flex: 1, marginTop: 8, borderRadius: 8, backgroundColor: '#1d7a3c', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 3, borderColor: '#6e3a1c' },
+  ribbon: { width: '112%', backgroundColor: '#c0242e', paddingVertical: 6, alignItems: 'center', borderWidth: 2, borderColor: '#7a0f16', marginTop: -10, borderRadius: 4 },
+  ribbonTxt: { color: '#fff', fontWeight: '900', fontSize: 17 },
+  play: { width: '86%', backgroundColor: '#4dbb2a', borderRadius: 8, paddingVertical: 7, alignItems: 'center', marginVertical: 8, borderBottomWidth: 4, borderBottomColor: '#2d7d14' },
+  botBtn: { backgroundColor: '#2f8fe6', borderBottomColor: '#1a5fa6', marginTop: 0 },
+  playTxt: { color: '#123a06', fontWeight: '900', fontSize: 16 },
+  hint: { color: '#f2d27a', fontSize: 12, fontWeight: '700' },
+  error: { color: '#ff8a80', marginTop: 2, fontSize: 12, textAlign: 'center', paddingHorizontal: 20 },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(16,70,48,0.92)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', borderTopWidth: 2, borderTopColor: '#1f8a5a' },
+  segTitle: { color: '#cfe8da', fontWeight: '700', fontSize: 15, marginBottom: 6 },
+  seg: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 8, padding: 3 },
+  segItem: { flex: 1, paddingVertical: 7, alignItems: 'center', borderRadius: 6 },
+  segOn: { backgroundColor: '#2f8fe6' },
+  segTxt: { color: '#b8c9c0', fontWeight: '800', fontSize: 16 },
+  ruleTxt: { color: '#fff', fontWeight: '700' },
+  pickBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
+  pickBox: { backgroundColor: '#2a2342', borderRadius: 16, padding: 14, borderWidth: 2, borderColor: '#4a3f72' },
+  pickTitle: { color: '#fff', fontWeight: '900', fontSize: 18, textAlign: 'center', marginBottom: 10 },
+  pickItem: { margin: 5, borderRadius: 100, borderWidth: 3, borderColor: 'transparent' },
+  pickOn: { borderColor: '#ffd84a' },
+});

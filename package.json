@@ -3,10 +3,21 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.1.4",
+    "expo-constants": "~58.0.16",
+    "expo-haptics": "~58.0.8",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-screen-orientation": "~58.0.4",
     "expo-status-bar": "~58.0.6",
+    "firebase": "^13.5.1",
     "react": "19.3.0",
-    "react-native": "0.88.2"
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-google-mobile-ads": "^17.6.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "~0.21.4"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
@@ -16,7 +27,12 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "web:build": "expo export --platform web --output-dir dist",
+    "web:deploy": "npm run web:build && firebase deploy --only hosting",
+    "rules:deploy": "firebase deploy --only firestore:rules",
+    "android:apk": "eas build --platform android --profile preview",
+    "test": "node --no-warnings --experimental-strip-types test/sim.ts && node --no-warnings --experimental-strip-types test/fecho.ts && node --no-warnings --experimental-strip-types test/dobres.ts"
   },
   "private": true
 }

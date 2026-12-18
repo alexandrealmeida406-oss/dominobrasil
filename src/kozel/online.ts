@@ -1,0 +1,378 @@
+// Mesas online do Dominó de Ponta no Firestore.
+// Fluxo igual ao do app: escolhe partidas para vencer e jogadores (2 / 2X2 / 4),
+// cria a mesa e, quando todas as cadeiras enchem, a partida começa sozinha.
+// Cada jogada passa por uma transação validada pelo motor (engine.ts).
+import { collection, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, setDoc, Transaction, updateDoc, where } from 'firebase/firestore';
+import { db } from './firebase';
+import { Action, applyAction, autoAction, BOT_NAMES, createGame, GameState, isBot, Player } from './engine';
+import { randomAvatarId } from './components/avatars';
+
+export const TURN_SECONDS = 25;
+
+export interface Bubble {
+  text: string;
+  at: number;
+}
+
+export interface Room {
+  code: string;
+  hostUid: string;
+  status: 'lobby' | 'playing';
+  players: Player[];
+  playerUids: string[]; // usado pelas regras de segurança
+  capacity: number; // 2 ou 4
+  teams: boolean; // 2X2
+  target: number; // partidas vencidas para ganhar (raio de 4)
+  game: GameState | null;
+  turnStartedAt: number; // ms — base do cronômetro de 25 s
+  bubbles: Record<string, Bubble>; // emoji / frase rápida por jogador
+  createdAt: number;
+  public?: boolean; // mesa aberta para a busca de partida
+  matchKey?: string; // modo da mesa (jogadores-dupla-raio), para a busca achar mesas iguais
+  heartbeatAt?: number; // "ainda tem gente esperando aqui" (atualizado a cada 15 s no lobby)
+  pairsDrawn?: boolean; // as duplas foram sorteadas
+}
+
+/** Quanto tempo esperar por gente de verdade antes de liberar os bots. */
+export const BOT_WAIT_SECONDS = 60;
+const HEARTBEAT_MS = 15_000;
+const STALE_MS = 45_000;
+
+export const matchKeyOf = (opt: RoomOptions) => `${opt.capacity}-${opt.capacity === 4 && opt.teams ? 1 : 0}-${opt.target}`;
+
+/** Sorteia os lugares; no 2X2 isso sorteia as duplas (cadeiras 0+2 contra 1+3). */
+function drawSeats<T>(players: T[]): T[] {
+  const a = players.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export interface RoomOptions {
+  capacity: 2 | 4;
+  teams: boolean;
+  target: number;
+}
+
+const COLL = 'kozelRooms';
+
+/** Só o que vai para a mesa: id, apelido, avatar e a miniatura da foto (se tiver). */
+const cleanPlayer = (p: Player): Player => ({ uid: p.uid, name: p.name, avatar: p.avatar ?? '', photo: p.photo ?? '' });
+const roomRef = (code: string) => doc(db, COLL, code.toUpperCase());
+
+function newCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
+export async function createRoom(me: Player, opt: RoomOptions, isPublic = true): Promise<string> {
+  const uid = me.uid;
+  for (let i = 0; i < 5; i++) {
+    const code = newCode();
+    const snap = await getDoc(roomRef(code));
+    if (snap.exists()) continue;
+    const room: Room = {
+      code,
+      hostUid: uid,
+      status: 'lobby',
+      players: [cleanPlayer(me)],
+      playerUids: [uid],
+      capacity: opt.capacity,
+      teams: opt.capacity === 4 && opt.teams,
+      target: opt.target,
+      game: null,
+      turnStartedAt: Date.now(),
+      bubbles: {},
+      createdAt: Date.now(),
+      public: isPublic,
+      matchKey: matchKeyOf(opt),
+      heartbeatAt: Date.now(),
+    };
+    await setDoc(roomRef(code), room);
+    return code;
+  }
+  throw new Error('Não consegui gerar um código de mesa. Tente de novo.');
+}
+
+/** Entra na mesa. Se ela encher, a partida começa na mesma transação. */
+export async function joinRoom(code: string, me: Player): Promise<void> {
+  const uid = me.uid;
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(code));
+    if (!snap.exists()) throw new Error('Mesa não encontrada.');
+    const room = snap.data() as Room;
+    if (room.players.some((p) => p.uid === uid)) return;
+    if (room.status !== 'lobby') throw new Error('Essa partida já começou.');
+    if (room.players.length >= room.capacity) throw new Error('Mesa cheia.');
+    let players = [...room.players, cleanPlayer(me)];
+    const full = players.length === room.capacity;
+    // mesa cheia: sorteia os lugares (no 2X2, as duplas) e começa
+    if (full && room.teams) players = drawSeats(players);
+    tx.update(roomRef(code), {
+      players,
+      playerUids: players.map((p) => p.uid),
+      ...(full
+        ? {
+            status: 'playing',
+            pairsDrawn: room.teams,
+            game: createGame(players, { teams: room.teams, target: room.target }),
+            turnStartedAt: Date.now(),
+          }
+        : {}),
+    });
+  });
+}
+
+// ---------- busca de partida (prioridade para gente de verdade) ----------
+
+/** Mesas abertas do mesmo modo, com gente esperando agora, mais antigas primeiro. */
+async function openRooms(opt: RoomOptions, exceptUid: string): Promise<Room[]> {
+  const snap = await getDocs(
+    query(collection(db, COLL), where('matchKey', '==', matchKeyOf(opt)), where('status', '==', 'lobby'), where('public', '==', true), limit(20)),
+  );
+  const now = Date.now();
+  return snap.docs
+    .map((d) => d.data() as Room)
+    .filter((r) => now - (r.heartbeatAt ?? r.createdAt) < STALE_MS && r.players.length < r.capacity && !r.playerUids.includes(exceptUid))
+    .sort((a, b) => b.players.length - a.players.length || a.createdAt - b.createdAt);
+}
+
+/** JOGAR ONLINE: entra numa mesa com gente esperando; se não tiver, abre uma nova. */
+export async function findOrCreateMatch(me: Player, opt: RoomOptions): Promise<string> {
+  for (const r of await openRooms(opt, me.uid)) {
+    try {
+      await joinRoom(r.code, me);
+      return r.code;
+    } catch {
+      // encheu ou começou nesse meio tempo: tenta a próxima
+    }
+  }
+  return createRoom(me, opt, true);
+}
+
+/** "Ainda tem gente aqui" — chamado a cada 15 s enquanto a mesa espera. */
+export async function heartbeat(code: string): Promise<void> {
+  await updateDoc(roomRef(code), { heartbeatAt: Date.now() });
+}
+export const HEARTBEAT_INTERVAL = HEARTBEAT_MS;
+
+/**
+ * Se eu abri uma mesa e estou sozinho nela, mas existe outra mesa igual mais
+ * antiga esperando gente, eu vou para lá (evita duas pessoas esperando em mesas separadas).
+ * Devolve o código da mesa nova, ou null se fiquei onde estava.
+ */
+export async function mergeIntoOlder(room: Room, me: Player): Promise<string | null> {
+  const uid = me.uid;
+  if (!room.public || room.status !== 'lobby' || room.players.length !== 1 || room.hostUid !== uid) return null;
+  const opt: RoomOptions = { capacity: room.capacity as 2 | 4, teams: room.teams, target: room.target };
+  const older = (await openRooms(opt, uid)).filter((r) => r.code !== room.code && (r.createdAt < room.createdAt || (r.createdAt === room.createdAt && r.code < room.code)));
+  for (const r of older) {
+    try {
+      await joinRoom(r.code, me);
+      await leaveRoom(room.code, uid);
+      return r.code;
+    } catch {}
+  }
+  return null;
+}
+
+export async function leaveRoom(code: string, uid: string): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(code));
+    if (!snap.exists()) return;
+    const room = snap.data() as Room;
+    if (room.status !== 'lobby') return; // no meio da partida a cadeira fica (cronômetro joga por ele)
+    const players = room.players.filter((p) => p.uid !== uid);
+    if (players.length === 0) {
+      tx.delete(roomRef(code));
+      return;
+    }
+    const hostUid = room.hostUid === uid ? players[0].uid : room.hostUid;
+    tx.update(roomRef(code), { players, playerUids: players.map((p) => p.uid), hostUid });
+  });
+}
+
+// ---------- ranking ----------
+// kozelPlayers/{uid}: vitórias, derrotas, jogos e lambretinhas de cada jogador
+// kozelPairs/{uidA__uidB}: vitórias e derrotas de cada dupla (2X2)
+// Só contam jogos ONLINE; bots não entram no ranking (dupla com bot não conta).
+
+const PLAYERS = 'kozelPlayers';
+const PAIRS = 'kozelPairs';
+
+/** Chamado dentro da mesma transação da jogada que encerrou o jogo — grava uma vez só. */
+function recordGameOver(tx: Transaction, before: GameState, after: GameState) {
+  if (before.phase === 'gameOver' || after.phase !== 'gameOver' || after.winnerSide === null) return;
+  const win = after.winnerSide;
+  const lambreta = after.scores.every((v, i) => i === win || v === 0);
+  const side = (seat: number) => (after.settings.teams ? seat % 2 : seat);
+  const now = Date.now();
+
+  after.players.forEach((p, seat) => {
+    if (isBot(p.uid)) return;
+    const won = side(seat) === win;
+    tx.set(
+      doc(db, PLAYERS, p.uid),
+      {
+        name: p.name,
+        avatar: p.avatar ?? '',
+        photo: p.photo ?? '',
+        games: increment(1),
+        wins: increment(won ? 1 : 0),
+        losses: increment(won ? 0 : 1),
+        lambretasDadas: increment(won && lambreta ? 1 : 0),
+        lambretasLevadas: increment(!won && lambreta ? 1 : 0),
+        updatedAt: now,
+      },
+      { merge: true },
+    );
+  });
+
+  if (after.settings.teams) {
+    [0, 1].forEach((t) => {
+      const pair = [after.players[t], after.players[t + 2]];
+      if (pair.some((p) => isBot(p.uid))) return;
+      const sorted = pair.slice().sort((a, b) => (a.uid < b.uid ? -1 : 1));
+      const won = t === win;
+      tx.set(
+        doc(db, PAIRS, sorted.map((p) => p.uid).join('__')),
+        {
+          uids: sorted.map((p) => p.uid),
+          names: sorted.map((p) => p.name),
+          avatars: sorted.map((p) => p.avatar ?? ''),
+          photos: sorted.map((p) => p.photo ?? ''),
+          games: increment(1),
+          wins: increment(won ? 1 : 0),
+          losses: increment(won ? 0 : 1),
+          lambretasDadas: increment(won && lambreta ? 1 : 0),
+          lambretasLevadas: increment(!won && lambreta ? 1 : 0),
+          updatedAt: now,
+        },
+        { merge: true },
+      );
+    });
+  }
+}
+
+export interface RankRow {
+  id: string;
+  names: string[];
+  avatars: string[];
+  photos: string[];
+  games: number;
+  wins: number;
+  losses: number;
+  lambretasDadas: number;
+  lambretasLevadas: number;
+}
+
+export type RankKind = 'pairs' | 'winners' | 'losers';
+
+export async function fetchRanking(kind: RankKind, max = 30): Promise<RankRow[]> {
+  const coll = kind === 'pairs' ? PAIRS : PLAYERS;
+  const field = kind === 'losers' ? 'losses' : 'wins';
+  const snap = await getDocs(query(collection(db, coll), orderBy(field, 'desc'), limit(max)));
+  return snap.docs
+    .map((d) => {
+      const x = d.data() as any;
+      return {
+        id: d.id,
+        names: x.names ?? [x.name ?? '?'],
+        avatars: x.avatars ?? [x.avatar ?? ''],
+        photos: x.photos ?? [x.photo ?? ''],
+        games: x.games ?? 0,
+        wins: x.wins ?? 0,
+        losses: x.losses ?? 0,
+        lambretasDadas: x.lambretasDadas ?? 0,
+        lambretasLevadas: x.lambretasLevadas ?? 0,
+      };
+    })
+    .filter((r) => (kind === 'losers' ? r.losses > 0 : r.wins > 0));
+}
+
+export async function sendAction(code: string, uid: string, action: Action): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(code));
+    const room = snap.data() as Room;
+    if (!room.game) throw new Error('A partida não começou.');
+    const seat = room.game.players.findIndex((p) => p.uid === uid);
+    if (seat < 0) throw new Error('Você não está nesta partida.');
+    if (action.type === 'nextRound') {
+      if (room.game.phase !== 'roundEnd') return; // outro jogador já avançou
+    }
+    const game = applyAction(room.game, seat, action);
+    recordGameOver(tx, room.game, game);
+    tx.update(roomRef(code), { game, turnStartedAt: Date.now() });
+  });
+}
+
+/**
+ * Tempo esgotado: qualquer jogador da mesa pode disparar; só vale se a jogada
+ * ainda for a mesma (moveNo) e o cronômetro tiver passado. Joga pelo ausente.
+ */
+export async function sendTimeout(code: string, moveNo: number): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(code));
+    const room = snap.data() as Room;
+    const g = room.game;
+    if (!g || g.phase !== 'playing' || g.moveNo !== moveNo) return;
+    if (Date.now() - room.turnStartedAt < TURN_SECONDS * 1000) return;
+    // decisão dos 5 dobres sem resposta → joga assim; senão, jogada automática
+    const game = g.redealOffer?.length ? applyAction(g, g.redealOffer[0], { type: 'keep' }) : applyAction(g, g.turn, autoAction(g));
+    recordGameOver(tx, g, game);
+    tx.update(roomRef(code), { game, turnStartedAt: Date.now() });
+  });
+}
+
+/** Dono da mesa completa as cadeiras vazias com bots e a partida começa. */
+export async function fillWithBots(code: string, uid: string): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(code));
+    const room = snap.data() as Room;
+    if (room.hostUid !== uid) throw new Error('Só o dono da mesa pode chamar bots.');
+    if (room.status !== 'lobby') return;
+    if (Date.now() - room.createdAt < BOT_WAIT_SECONDS * 1000) throw new Error('Ainda procurando jogadores de verdade…');
+    let players = [...room.players];
+    let k = 0;
+    while (players.length < room.capacity) {
+      players.push({ uid: `bot_${k}_${Date.now()}`, name: BOT_NAMES[k % BOT_NAMES.length], avatar: randomAvatarId(Date.now() / 7 + k * 5) });
+      k++;
+    }
+    if (room.teams) players = drawSeats(players);
+    tx.update(roomRef(code), {
+      players,
+      playerUids: players.map((p) => p.uid),
+      status: 'playing',
+      pairsDrawn: room.teams,
+      game: createGame(players, { teams: room.teams, target: room.target }),
+      turnStartedAt: Date.now(),
+    });
+  });
+}
+
+/** Revanche com o mesmo grupo. */
+export async function rematch(code: string, uid: string): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(code));
+    const room = snap.data() as Room;
+    if (room.game?.phase !== 'gameOver') return;
+    if (!room.playerUids.includes(uid)) throw new Error('Você não está nesta mesa.');
+    const game = createGame(room.players, { teams: room.teams, target: room.target });
+    tx.update(roomRef(code), { game, turnStartedAt: Date.now(), bubbles: {} });
+  });
+}
+
+/** Emoji ou frase rápida (balão em cima do avatar por alguns segundos). */
+export async function sendBubble(code: string, uid: string, text: string): Promise<void> {
+  await updateDoc(roomRef(code), { [`bubbles.${uid}`]: { text, at: Date.now() } });
+}
+
+export function watchRoom(code: string, cb: (room: Room | null) => void, onError?: (e: Error) => void) {
+  return onSnapshot(
+    roomRef(code),
+    (snap) => cb(snap.exists() ? (snap.data() as Room) : null),
+    (e) => onError?.(e),
+  );
+}

@@ -1,0 +1,38 @@
+// Frases rápidas do chat da mesa (balão em cima do avatar).
+export const PHRASES = [
+  'Vai logo meu!!!',
+  'Tá doido meu!!!',
+  'E aí meu!!!',
+  'Bora!!!',
+  'Desculpe!!!',
+  'Joguei errado',
+  'Vc não joga nada',
+  'Vc joga muito',
+  'Boa parceiro!!!',
+  'Valeu parceiro!!!',
+  'Segura essa!!!',
+  'Que pedrada!!!',
+  'Fecha essa ponta!!!',
+  'Trancou tudo!!!',
+  'Bati!!!',
+  'Vou bater!!!',
+  'Tô de olho!!!',
+  'Agora vai!!!',
+  'Hoje não!!!',
+  'Que azar!!!',
+  'Sorte de principiante',
+  'Pensa rápido!!!',
+  'Acorda meu!!!',
+  'Tá dormindo?',
+  'Me ajuda aí parceiro',
+  'Segura a sena!!!',
+  'Faz o raio!!!',
+  'Falta um pro raio!!!',
+  'Mais uma!!!',
+  'Revanche!!!',
+  'Kkkkkk',
+  'Bom jogo, pessoal!',
+];
+
+// as que os bots às vezes mandam
+export const BOT_PHRASES = ['Bora!!!', 'Boa parceiro!!!', 'Que pedrada!!!', 'Tô de olho!!!', 'Hoje não!!!', 'Kkkkkk', 'Agora vai!!!', 'Vou bater!!!', '😎', '🤔', '👏'];
