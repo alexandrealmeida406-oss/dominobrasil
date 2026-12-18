@@ -46,7 +46,9 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
   const opt: RoomOptions = { capacity: m.capacity, teams: m.teams, target };
 
   // o perfil salvo pode chegar depois da 1ª renderização
-  useEffect(() => setName((n) => n || defaultName), [defaultName]);
+  useEffect(() => {
+    if (defaultName) setName(defaultName); // ex.: nome do Google ao entrar com a conta
+  }, [defaultName]);
   useEffect(() => setAvatar((a) => a || defaultAvatar), [defaultAvatar]);
   useEffect(() => {
     if (defaultPhoto) setPhoto(defaultPhoto); // ex.: foto do Google ao entrar com a conta

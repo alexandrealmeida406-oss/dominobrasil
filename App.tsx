@@ -81,7 +81,7 @@ export default function App() {
       const g = googleInfo(await signInWithGoogle());
       // com Google, a foto da conta entra no lugar do avatar (o jogador ainda pode trocar depois)
       const p: Profile = {
-        name: current.name.trim().length >= 2 ? current.name.trim() : g.name.split(' ')[0].slice(0, 14),
+        name: g.name.split(' ')[0].slice(0, 14) || current.name.trim(), // 1º nome do Google; o apelido continua editável
         avatar: current.avatar || 'a1',
         photo: g.photo || current.photo || '',
       };
