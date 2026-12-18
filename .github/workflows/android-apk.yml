@@ -80,6 +80,7 @@ jobs:
             echo "===== CRASH =====" ; cat crash.txt
             echo "===== ERROS / JS =====" ; tail -n 200 log.txt
             echo "===== APP RODANDO? =====" ; adb shell pidof br.com.clubedomino.app || echo "APP NAO ESTA RODANDO"
+            echo "===== TESTE DE TOQUE (RANKING) =====" ; python3 scripts/android_ui_test.py || true
 
       - name: Guardar log e tela do teste
         if: always()
