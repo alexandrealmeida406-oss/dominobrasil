@@ -39,15 +39,15 @@ export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { 
           <Text style={styles.backTxt}>‹ Voltar</Text>
         </Pressable>
         <Text style={styles.title}>Ranking</Text>
-        <View style={styles.tabs}>
-          {TABS.map((t) => (
-            <Pressable key={t.key} onPress={() => setTab(t.key)} style={[styles.tab, tab === t.key && styles.tabOn]}>
-              <Text style={[styles.tabTxt, tab === t.key && { color: '#fff' }]}>
-                {t.icon} {t.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+      </View>
+      <View style={styles.tabs}>
+        {TABS.map((t) => (
+          <Pressable key={t.key} onPress={() => setTab(t.key)} hitSlop={6} style={[styles.tab, tab === t.key && styles.tabOn]}>
+            <Text style={[styles.tabTxt, tab === t.key && { color: '#fff' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+              {t.icon} {t.label}
+            </Text>
+          </Pressable>
+        ))}
       </View>
 
       {!rows && !error && <ActivityIndicator color="#ffd84a" style={{ marginTop: 30 }} />}
@@ -99,14 +99,14 @@ export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { 
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#2b1838' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: '4%', paddingVertical: 8, backgroundColor: 'rgba(10,12,40,0.55)' },
-  back: { paddingVertical: 6, paddingRight: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: '4%', paddingTop: 12, paddingBottom: 6, backgroundColor: 'rgba(10,12,40,0.55)' },
+  back: { paddingVertical: 8, paddingRight: 16 },
   backTxt: { color: '#cfc6e6', fontWeight: '800', fontSize: 16 },
   title: { color: '#ffd84a', fontWeight: '900', fontSize: 22, marginRight: 16 },
-  tabs: { flexDirection: 'row', flex: 1, justifyContent: 'flex-end' },
-  tab: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, marginLeft: 6, backgroundColor: 'rgba(255,255,255,0.08)' },
+  tabs: { flexDirection: 'row', paddingHorizontal: '3%', paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(10,12,40,0.35)' },
+  tab: { flex: 1, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 12, borderRadius: 10, marginHorizontal: 4, backgroundColor: 'rgba(255,255,255,0.1)' },
   tabOn: { backgroundColor: '#2f8fe6' },
-  tabTxt: { color: '#c9c2dc', fontWeight: '800', fontSize: 14 },
+  tabTxt: { color: '#c9c2dc', fontWeight: '800', fontSize: 15 },
   empty: { color: '#d9d2ea', textAlign: 'center', marginTop: 40, paddingHorizontal: 40, fontSize: 15 },
   row: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 12, padding: 8, marginTop: 8 },
   rowMine: { borderWidth: 2, borderColor: '#ffd84a' },

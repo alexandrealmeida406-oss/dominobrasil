@@ -80,3 +80,9 @@ root = dump()
 show(root, 'depois do ranking')
 ok = find(root, 'Maiores perdedores', 'Voltar') is not None
 print('RESULTADO_RANKING:', 'ABRIU' if ok else 'NAO_ABRIU')
+aba = find(root, 'Maiores perdedores')
+if aba is not None:
+    tap(aba, 'aba Maiores perdedores')
+    root = dump()
+    show(root, 'depois da aba perdedores')
+    print('RESULTADO_ABA: TOCOU')
