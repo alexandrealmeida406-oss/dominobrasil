@@ -6,7 +6,12 @@ import { BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-
 
 export default function ExitApp() {
   const [tip, setTip] = useState(false);
-  if (Platform.OS === 'ios') return null; // a Apple não permite app fechar sozinho
+  // a Apple não permite app nem site se fechar sozinho: no iPhone/iPad o botão não aparece
+  const appleWeb =
+    Platform.OS === 'web' &&
+    typeof navigator !== 'undefined' &&
+    (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && (navigator as any).maxTouchPoints > 1));
+  if (Platform.OS === 'ios' || appleWeb) return null;
   const close = () => {
     if (Platform.OS === 'android') {
       BackHandler.exitApp();
