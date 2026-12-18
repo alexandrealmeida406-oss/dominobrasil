@@ -1,10 +1,10 @@
-// Tela de espera "VS" — cadeiras vazias girando até a mesa encher. Prioridade para
-// gente de verdade: os bots só ficam disponíveis depois de 1 minuto procurando.
-import React, { useEffect, useState } from 'react';
+// Tela de espera "VS" — cadeiras vazias girando até a mesa encher. Sem cronômetro:
+// a mesa espera os amigos o tempo que for, e o dono aperta "Completar com bots" quando quiser.
+import React from 'react';
 import { ActivityIndicator, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Avatar } from '../components/Seat';
 import Tile from '../components/Tile';
-import { BOT_WAIT_SECONDS, Room } from '../online';
+import { Room } from '../online';
 
 interface Props {
   room: Room;
@@ -22,14 +22,6 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots }: P
   const left = cap === 4 && room.teams ? [seats[0], seats[2]] : cap === 4 ? [seats[0], seats[1]] : [seats[0]];
   const right = cap === 4 && room.teams ? [seats[1], seats[3]] : cap === 4 ? [seats[2], seats[3]] : [seats[1]];
   const size = H * 0.21;
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const waited = Math.max(0, Math.floor((now - room.createdAt) / 1000));
-  const botsReady = waited >= BOT_WAIT_SECONDS;
-  const mmss = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 
   const seat = (p: (typeof seats)[number], team: 'A' | 'B' | null, k: number) => (
     <View key={k} style={{ alignItems: 'center', marginHorizontal: W * 0.02 }}>
@@ -74,7 +66,7 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots }: P
       </View>
 
       <Text style={styles.wait}>
-        {room.players.length}/{cap} jogadores · procurando jogadores de verdade… {mmss(waited)}
+        {room.players.length}/{cap} jogadores · esperando a galera entrar…
         {teams ? ' · as duplas são sorteadas quando a mesa encher' : ''}
       </Text>
       <View style={{ flexDirection: 'row' }}>
@@ -82,10 +74,8 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots }: P
           <Text style={styles.cancelTxt}>Cancelar</Text>
         </Pressable>
         {room.hostUid === uid && (
-          <Pressable disabled={!botsReady} onPress={onFillBots} style={[styles.cancel, styles.botsBtn, !botsReady && { opacity: 0.45 }]}>
-            <Text style={[styles.cancelTxt, { color: '#fff' }]}>
-              {botsReady ? 'Completar com bots' : `Bots em ${mmss(BOT_WAIT_SECONDS - waited)}`}
-            </Text>
+          <Pressable onPress={onFillBots} style={[styles.cancel, styles.botsBtn]}>
+            <Text style={[styles.cancelTxt, { color: '#fff' }]}>Completar com bots</Text>
           </Pressable>
         )}
       </View>

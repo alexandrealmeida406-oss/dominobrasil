@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StatusBar, View } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { ensureSignedIn } from './src/kozel/firebase';
+import { ensureSignedIn, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
@@ -30,6 +30,7 @@ import { initAds } from './src/kozel/ads';
 
 export default function App() {
   const [uid, setUid] = useState<string | null>(null);
+  const [google, setGoogle] = useState<{ name: string; email: string } | null>(null);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('');
   const [photo, setPhoto] = useState('');
@@ -64,10 +65,28 @@ export default function App() {
   const me = (): Player => ({ uid: uid ?? '', name, avatar, photo });
 
   useEffect(() => {
-    ensureSignedIn()
-      .then((u) => setUid(u.uid))
-      .catch((e) => setError('Falha no login anônimo: ' + e.message));
+    ensureSignedIn().catch((e) => setError('Falha no login: ' + e.message));
+    // acompanha quem está logado (sem conta ou Google) — o id muda ao entrar numa conta Google antiga
+    return watchUser((u) => {
+      if (!u) return;
+      setUid(u.uid);
+      setGoogle(isGoogleUser(u) ? { name: u.displayName ?? '', email: u.email ?? '' } : null);
+    });
   }, []);
+
+  async function loginGoogle(current: Profile) {
+    await run(async () => {
+      const u = await signInWithGoogle();
+      // primeira vez com Google: aproveita o nome e a foto da conta, se o jogador ainda não tiver
+      const first = (u.displayName ?? '').split(' ')[0].slice(0, 14);
+      const p: Profile = {
+        name: current.name.trim().length >= 2 ? current.name.trim() : first,
+        avatar: current.avatar || 'a1',
+        photo: current.photo || u.photoURL || '',
+      };
+      remember(p);
+    });
+  }
 
   useEffect(() => {
     if (!code) return;
@@ -155,6 +174,9 @@ export default function App() {
           defaultAvatar={avatar}
           defaultPhoto={photo}
           onRanking={() => setRanking(true)}
+          google={google}
+          onGoogle={loginGoogle}
+          onSignOut={() => run(signOutGoogle)}
           onBots={(p, opt) => {
             remember(p);
             setLocal(opt);

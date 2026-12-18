@@ -8,6 +8,7 @@ import { RoomOptions } from '../online';
 import { RaioCross } from '../components/Raio';
 import { pickProfilePhoto } from '../photo';
 import { Profile } from '../storage';
+import { googleLoginAvailable } from '../firebase';
 
 interface Props {
   busy: boolean;
@@ -19,6 +20,9 @@ interface Props {
   onJoin: (p: Profile, code: string) => void;
   onBots: (p: Profile, opt: RoomOptions) => void;
   onRanking: () => void;
+  google: { name: string; email: string } | null;
+  onGoogle: (p: Profile) => void;
+  onSignOut: () => void;
 }
 
 const MODES = [
@@ -27,7 +31,7 @@ const MODES = [
   { key: '4', label: '4', capacity: 4 as const, teams: false },
 ];
 
-export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, onCreate, onJoin, onBots, onRanking }: Props) {
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, onCreate, onJoin, onBots, onRanking, google, onGoogle, onSignOut }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
@@ -66,9 +70,30 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
             <TextInput value={name} onChangeText={setName} placeholder="Seu nome" placeholderTextColor="#9a8fb0" style={styles.input} maxLength={14} />
           </View>
         </View>
-        <Pressable onPress={onRanking} style={styles.rankBtn}>
-          <Text style={styles.rankTxt}>🏆 RANKING</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Pressable onPress={onRanking} style={styles.rankBtn}>
+            <Text style={styles.rankTxt}>🏆 RANKING</Text>
+          </Pressable>
+          {googleLoginAvailable &&
+            (google ? (
+              <View style={styles.account}>
+                <Text style={styles.accountTxt}>
+                  ✓ {(google.name || google.email).split(' ')[0]}
+                </Text>
+                <Pressable onPress={onSignOut} disabled={busy}>
+                  <Text style={styles.accountOut}>Sair</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={{ alignItems: 'center', marginLeft: 10 }}>
+                <Pressable disabled={busy} onPress={() => onGoogle(profile())} style={[styles.googleBtn, busy && { opacity: 0.5 }]}>
+                  <Text style={styles.googleG}>G</Text>
+                  <Text style={styles.googleTxt}>Entrar com Google</Text>
+                </Pressable>
+                <Text style={styles.anonTxt}>ou jogue sem conta</Text>
+              </View>
+            ))}
+        </View>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <TextInput
             value={code}
@@ -213,6 +238,13 @@ const styles = StyleSheet.create({
   input: { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, minWidth: 170, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
   rankTxt: { color: '#3a2400', fontWeight: '900', fontSize: 15 },
+  googleBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  googleG: { color: '#4285F4', fontWeight: '900', fontSize: 16, marginRight: 6 },
+  googleTxt: { color: '#3c4043', fontWeight: '800', fontSize: 13 },
+  anonTxt: { color: '#b9b0cf', fontSize: 10, marginTop: 2 },
+  account: { flexDirection: 'row', alignItems: 'center', marginLeft: 10, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, maxWidth: 230 },
+  accountTxt: { color: '#d7f5dc', fontSize: 12, fontWeight: '700', flexShrink: 1 },
+  accountOut: { color: '#ffd84a', fontSize: 12, fontWeight: '900', marginLeft: 8 },
   smallBtn: { marginLeft: 8, backgroundColor: '#2f8fe6', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 3, borderBottomColor: '#1a5fa6' },
   smallBtnTxt: { color: '#fff', fontWeight: '900' },
   modeCard: { backgroundColor: '#24485a', borderRadius: 12, borderWidth: 3, borderColor: '#6fb3c9', alignItems: 'center', overflow: 'visible' },

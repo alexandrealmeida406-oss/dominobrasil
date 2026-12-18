@@ -5,6 +5,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
 import { initializeFirestore, getFirestore, Firestore } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { firebaseConfig } from './firebaseConfig';
 
 const firstInit = getApps().length === 0;
@@ -32,10 +33,58 @@ try {
 }
 export const db = _db;
 
-/** Login anônimo — não depende do login Google. Espera o login salvo carregar antes. */
+/** Login anônimo ("jogar sem conta"). Espera o login salvo carregar antes. */
 export async function ensureSignedIn(): Promise<FirebaseAuth.User> {
   await (auth as any).authStateReady?.();
   if (auth.currentUser) return auth.currentUser;
   const cred = await FirebaseAuth.signInAnonymously(auth);
   return cred.user;
+}
+
+// ---------- Login com Google ----------
+// No site (e no atalho da tela inicial do iPhone) abre a janelinha do Google.
+// Quem já jogava sem conta tem a conta "promovida": continua com o mesmo id,
+// então vitórias e ranking não se perdem.
+
+export const googleLoginAvailable = Platform.OS === 'web';
+
+export function isGoogleUser(u: FirebaseAuth.User | null): boolean {
+  return !!u && u.providerData.some((p) => p.providerId === 'google.com');
+}
+
+export function watchUser(cb: (u: FirebaseAuth.User | null) => void): () => void {
+  return FirebaseAuth.onAuthStateChanged(auth, cb);
+}
+
+export async function signInWithGoogle(): Promise<FirebaseAuth.User> {
+  if (!googleLoginAvailable) throw new Error('Login com Google ainda não está disponível no app. Use "Jogar sem conta".');
+  const A = FirebaseAuth as any;
+  const provider = new FirebaseAuth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const current = auth.currentUser;
+  try {
+    if (current && current.isAnonymous) {
+      // liga a conta Google ao jogador anônimo atual (mantém o histórico)
+      const r = await A.linkWithPopup(current, provider);
+      return r.user;
+    }
+    const r = await A.signInWithPopup(auth, provider);
+    return r.user;
+  } catch (e: any) {
+    const code = e?.code ?? '';
+    if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
+      // essa conta Google já jogou antes: entra nela (o histórico dela é o que vale)
+      const cred = FirebaseAuth.GoogleAuthProvider.credentialFromError(e);
+      if (cred) return (await FirebaseAuth.signInWithCredential(auth, cred)).user;
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') throw new Error('Login cancelado.');
+    if (code === 'auth/popup-blocked') throw new Error('O navegador bloqueou a janela do Google. Libere pop-ups e tente de novo.');
+    throw new Error('Não consegui entrar com o Google (' + (e?.message ?? code) + ')');
+  }
+}
+
+/** Sai da conta Google e volta a jogar sem conta. */
+export async function signOutGoogle(): Promise<void> {
+  await FirebaseAuth.signOut(auth);
+  await FirebaseAuth.signInAnonymously(auth);
 }

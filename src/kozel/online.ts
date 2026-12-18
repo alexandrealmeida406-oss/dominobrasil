@@ -34,7 +34,7 @@ export interface Room {
 }
 
 /** Quanto tempo esperar por gente de verdade antes de liberar os bots. */
-export const BOT_WAIT_SECONDS = 60;
+export const BOT_WAIT_SECONDS = 0; // sem espera: o dono da mesa chama os bots quando quiser
 const HEARTBEAT_MS = 15_000;
 const STALE_MS = 45_000;
 
@@ -333,7 +333,6 @@ export async function fillWithBots(code: string, uid: string): Promise<void> {
     const room = snap.data() as Room;
     if (room.hostUid !== uid) throw new Error('Só o dono da mesa pode chamar bots.');
     if (room.status !== 'lobby') return;
-    if (Date.now() - room.createdAt < BOT_WAIT_SECONDS * 1000) throw new Error('Ainda procurando jogadores de verdade…');
     let players = [...room.players];
     let k = 0;
     while (players.length < room.capacity) {
