@@ -31,6 +31,41 @@ export interface Room {
   matchKey?: string; // modo da mesa (jogadores-dupla-raio), para a busca achar mesas iguais
   heartbeatAt?: number; // "ainda tem gente esperando aqui" (atualizado a cada 15 s no lobby)
   pairsDrawn?: boolean; // as duplas foram sorteadas
+  seen?: Record<string, number>; // presença na partida: último "estou aqui" de cada jogador (0 = fechou o app)
+  quit?: Record<string, boolean>; // quem desistiu pelo botão Sair
+  notice?: { text: string; at: number } | null; // aviso para a mesa inteira
+}
+
+// ---------- presença na partida ----------
+// Cada celular avisa "estou aqui" a cada 15 s. Sem aviso há 40 s (app fechado, sem
+// internet) ou se desistiu, a cadeira joga no automático — sem esperar os 25 s.
+export const PRESENCE_MS = 15_000;
+const AWAY_MS = 40_000;
+
+export function isAway(room: Room, uid: string, now = Date.now()): boolean {
+  if (isBot(uid)) return false;
+  if (room.quit?.[uid]) return true;
+  const t = room.seen?.[uid];
+  return t !== undefined && now - t > AWAY_MS;
+}
+
+/** "Estou aqui" (a cada 15 s durante a partida). */
+export async function presence(code: string, uid: string): Promise<void> {
+  await updateDoc(roomRef(code), { [`seen.${uid}`]: Date.now() });
+}
+
+/** App indo para o fundo / fechando: avisa na hora que saiu (sem esperar 40 s). */
+export async function markAway(code: string, uid: string): Promise<void> {
+  await updateDoc(roomRef(code), { [`seen.${uid}`]: 0 });
+}
+
+/** Desistiu pelo botão Sair: a mesa é avisada e a cadeira joga no automático até o fim. */
+export async function quitGame(code: string, uid: string, name: string): Promise<void> {
+  await updateDoc(roomRef(code), {
+    [`quit.${uid}`]: true,
+    [`seen.${uid}`]: 0,
+    notice: { text: `${name} desistiu da partida`, at: Date.now() },
+  });
 }
 
 /** Quanto tempo esperar por gente de verdade antes de liberar os bots. */
@@ -324,9 +359,14 @@ export async function sendTimeout(code: string, moveNo: number): Promise<void> {
     const room = snap.data() as Room;
     const g = room.game;
     if (!g || g.phase !== 'playing' || g.moveNo !== moveNo) return;
-    if (Date.now() - room.turnStartedAt < TURN_SECONDS * 1000) return;
+    const waited = Date.now() - room.turnStartedAt;
+    const offerSeat = g.redealOffer?.length ? g.redealOffer[0] : -1;
+    const whoseUid = g.players[offerSeat >= 0 ? offerSeat : g.turn].uid;
+    // quem saiu da mesa joga no automático rapidinho; os outros têm os 25 s
+    const away = isAway(room, whoseUid);
+    if (waited < (away ? 1500 : TURN_SECONDS * 1000)) return;
     // decisão dos 5 dobres sem resposta → joga assim; senão, jogada automática
-    const game = g.redealOffer?.length ? applyAction(g, g.redealOffer[0], { type: 'keep' }) : applyAction(g, g.turn, autoAction(g));
+    const game = offerSeat >= 0 ? applyAction(g, offerSeat, { type: 'keep' }) : applyAction(g, g.turn, autoAction(g));
     recordGameOver(tx, g, game);
     tx.update(roomRef(code), { game, turnStartedAt: Date.now() });
   });

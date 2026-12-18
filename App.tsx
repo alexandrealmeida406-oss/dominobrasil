@@ -7,6 +7,11 @@ import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
   getRoom,
+  isAway,
+  markAway,
+  presence,
+  PRESENCE_MS,
+  quitGame,
   findOrCreateMatch,
   heartbeat,
   HEARTBEAT_INTERVAL,
@@ -108,7 +113,7 @@ export default function App() {
     loadActiveRoom().then(async (c) => {
       if (!c || code) return;
       const r = await getRoom(c).catch(() => null);
-      const alive = r && r.status !== 'lobby' && r.game && r.game.phase !== 'gameOver' && r.playerUids?.includes(uid!);
+      const alive = r && r.status !== 'lobby' && r.game && r.game.phase !== 'gameOver' && r.playerUids?.includes(uid!) && !r.quit?.[uid!];
       if (alive) setResume(c);
       else saveActiveRoom(null);
     });
@@ -178,11 +183,93 @@ export default function App() {
     return () => clearInterval(id);
   }, [room?.code, room?.status, room?.players.length, uid]);
 
-  // mesa online com bots: o celular do dono da mesa joga por eles
+  // ---- presença na partida: "estou aqui" a cada 15 s; ao fechar/ir pro fundo avisa na hora ----
+  const playing = !!room?.game && room.status !== 'lobby';
+  useEffect(() => {
+    if (!code || !uid || !playing) return;
+    const here = () => presence(code, uid).catch(() => {});
+    const gone = () => markAway(code, uid).catch(() => {});
+    here();
+    const id = setInterval(here, PRESENCE_MS);
+    const onVis = () => (typeof document !== 'undefined' && document.visibilityState === 'hidden' ? gone() : here());
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      document.addEventListener('visibilitychange', onVis);
+      window.addEventListener('pagehide', gone);
+    }
+    return () => {
+      clearInterval(id);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVis);
+        window.removeEventListener('pagehide', gone);
+      }
+    };
+  }, [code, uid, playing]);
+
+  // relógio para perceber quem saiu (presença velha)
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => setTick((t) => t + 1), 5000);
+    return () => clearInterval(id);
+  }, [playing]);
+
+  // quem "pilota" os bots e os ausentes: o 1º jogador de verdade que está na mesa
+  const driverUid = (() => {
+    const g = room?.game;
+    if (!room || !g) return null;
+    const p = g.players.find((pl) => !isBot(pl.uid) && !isAway(room, pl.uid));
+    return p?.uid ?? null;
+  })();
+
+  // ausente na vez dele → jogada automática rápida (o servidor confere)
+  const lastAwayMove = useRef(-1);
+  useEffect(() => {
+    const g = room?.game;
+    if (!room || !g || !uid || driverUid !== uid || g.phase !== 'playing') return;
+    const seat = g.redealOffer?.length ? g.redealOffer[0] : g.turn;
+    const who = g.players[seat]?.uid;
+    if (!who || isBot(who) || who === uid || !isAway(room, who) || lastAwayMove.current === g.moveNo) return;
+    const id = setTimeout(() => {
+      lastAwayMove.current = g.moveNo;
+      sendTimeout(room.code, g.moveNo).catch(() => {});
+    }, 1800);
+    return () => clearTimeout(id);
+  }, [room?.game?.moveNo, room?.game?.phase, driverUid, tick, uid]);
+
+  // avisos para a mesa: saiu (automático) / voltou / desistiu
+  const [toast, setToast] = useState<{ text: string; at: number } | null>(null);
+  const [confirmQuit, setConfirmQuit] = useState(false);
+  const awayPrev = useRef<Record<string, boolean>>({});
+  useEffect(() => {
+    const g = room?.game;
+    if (!room || !g || !playing) {
+      awayPrev.current = {};
+      return;
+    }
+    for (const p of g.players) {
+      if (isBot(p.uid) || p.uid === uid) continue;
+      const now = isAway(room, p.uid);
+      const before = awayPrev.current[p.uid];
+      if (before !== undefined && now !== before && !room.quit?.[p.uid]) {
+        setToast({ text: now ? `${p.name} saiu da mesa — jogando no automático até voltar` : `${p.name} voltou para a mesa`, at: Date.now() });
+      }
+      awayPrev.current[p.uid] = now;
+    }
+  }, [room, tick]);
+  useEffect(() => {
+    if (room?.notice && Date.now() - room.notice.at < 15000) setToast(room.notice);
+  }, [room?.notice?.at]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(id);
+  }, [toast?.at]);
+
+  // mesa online com bots: quem pilota a mesa joga por eles
   const lastBotMove = useRef(-1);
   useEffect(() => {
     const g = room?.game;
-    if (!room || !g || !uid || room.hostUid !== uid || g.phase !== 'playing') return;
+    if (!room || !g || !uid || driverUid !== uid || g.phase !== 'playing') return;
     // bot com 5 dobres decide se volta a mão
     const botSeat = (g.redealOffer ?? []).find((i) => isBot(g.players[i].uid));
     if (botSeat !== undefined) {
@@ -197,7 +284,7 @@ export default function App() {
       sendAction(room.code, botUid, botAction(g)).catch(() => {});
     }, 1400 + Math.random() * 1000 + (g.chain.length <= 1 ? 1600 : 0));
     return () => clearTimeout(id);
-  }, [room?.game?.moveNo, room?.game?.phase, uid]);
+  }, [room?.game?.moveNo, room?.game?.phase, uid, driverUid]);
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -248,17 +335,25 @@ export default function App() {
     );
   }
 
-  const exit = () => {
-    // saiu no meio da partida: a mesa continua guardada e, ao reabrir, pergunta se quer voltar
-    const live = !!room?.game && room.status !== 'lobby' && room.game.phase !== 'gameOver';
-    if (!live) saveActiveRoom(null);
+  const leaveNow = () => {
     if (code && uid) leaveRoom(code, uid).catch(() => {});
-    if (live && code) {
-      resumeChecked.current = true;
-      setResume(code); // já oferece voltar na tela inicial
-    }
     setCode(null);
     setRoom(null);
+  };
+  const exit = () => {
+    const live = !!room?.game && room.status !== 'lobby' && room.game.phase !== 'gameOver';
+    if (live) {
+      setConfirmQuit(true); // no meio da partida: pergunta antes (sair = desistir)
+      return;
+    }
+    saveActiveRoom(null);
+    leaveNow();
+  };
+  const quitNow = () => {
+    setConfirmQuit(false);
+    if (code && uid) quitGame(code, uid, name || 'Jogador').catch(() => {});
+    saveActiveRoom(null);
+    leaveNow();
   };
 
   return (
@@ -316,6 +411,29 @@ export default function App() {
         />
       )}
       {(!room || !room.game || room.status === 'lobby') && <ExitApp />}
+      {toast && code && playing && (
+        <View style={rs.toastWrap} pointerEvents="none">
+          <View style={rs.toast}>
+            <Text style={rs.toastTxt}>{toast.text}</Text>
+          </View>
+        </View>
+      )}
+      {confirmQuit && code && (
+        <View style={rs.bg}>
+          <View style={rs.box}>
+            <Text style={rs.title}>Desistir da partida?</Text>
+            <Text style={rs.txt}>A mesa vai ser avisada que você desistiu e sua cadeira joga no automático até o fim.</Text>
+            <View style={{ flexDirection: 'row', marginTop: 14 }}>
+              <Pressable style={rs.btn} onPress={() => setConfirmQuit(false)}>
+                <Text style={rs.btnTxt}>CONTINUAR JOGANDO</Text>
+              </Pressable>
+              <Pressable style={[rs.btn, { backgroundColor: '#c0392b', borderBottomColor: '#7a1f16' }]} onPress={quitNow}>
+                <Text style={rs.btnTxt}>DESISTIR</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
       {resume && !code && (
         <View style={rs.bg}>
           <View style={rs.box}>
@@ -356,4 +474,7 @@ const rs = StyleSheet.create({
   txt: { color: '#fff', fontSize: 15, textAlign: 'center' },
   btn: { marginHorizontal: 8, backgroundColor: '#4dbb2a', borderRadius: 10, paddingHorizontal: 22, paddingVertical: 10, borderBottomWidth: 4, borderBottomColor: '#2d7d14' },
   btnTxt: { color: '#fff', fontWeight: '900', fontSize: 16 },
+  toastWrap: { position: 'absolute', top: 70, left: 0, right: 0, alignItems: 'center', zIndex: 45 },
+  toast: { backgroundColor: 'rgba(20,16,36,0.92)', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 9, borderWidth: 2, borderColor: '#ffd84a', maxWidth: 460 },
+  toastTxt: { color: '#fff', fontWeight: '800', fontSize: 14, textAlign: 'center' },
 });
