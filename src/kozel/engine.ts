@@ -400,7 +400,7 @@ export function autoAction(s: GameState): Action {
 }
 
 // ---------- bots ----------
-export const BOT_NAMES = ['Tio Zé', 'Vó Cida', 'Primo Léo'];
+export const BOT_NAMES = ['Lula', 'Bolsonaro', 'Tarcísio'];
 export const isBot = (uid: string) => uid.startsWith('bot_');
 
 /** Bot com 5+ dobres: quase sempre volta a mão (dobre é difícil de encaixar). */
