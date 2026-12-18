@@ -98,11 +98,11 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           <TextInput
             value={code}
             onChangeText={(t) => setCode(t.toUpperCase())}
-            placeholder="CÓDIGO DA MESA"
+            placeholder="CÓDIGO"
             placeholderTextColor="#9a8fb0"
             autoCapitalize="characters"
             maxLength={5}
-            style={[styles.input, { width: 170, minWidth: 150, letterSpacing: 1, textAlign: 'center' }]}
+            style={[styles.input, { width: 140, minWidth: 120, letterSpacing: 1, textAlign: 'center' }]}
           />
           <Pressable
             disabled={!okName || code.length !== 5 || busy}
@@ -116,7 +116,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
 
       {/* cartão do modo */}
       <View style={{ alignItems: 'center', marginTop: H * 0.02 }}>
-        <View style={[styles.modeCard, { width: W * 0.24, height: H * 0.54 }]}>
+        <View style={[styles.modeCard, { width: W * 0.24, height: H * 0.5 }]}>
           <View style={styles.art}>
             <View style={{ transform: [{ rotate: '-18deg' }], position: 'absolute', left: '14%', top: '16%' }}>
               <Tile a={6} b={6} size={H * 0.06} />
@@ -140,7 +140,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
         </View>
       </View>
       {/* avisos acima da barra de baixo (antes ficavam escondidos atrás dela) */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: H * 0.28, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: H * 0.275, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
         {!okName && <Text style={styles.hint}>Digite seu apelido para jogar</Text>}
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
@@ -235,8 +235,8 @@ const styles = StyleSheet.create({
   avatarBtn: { borderWidth: 3, borderColor: '#1d5a63', borderRadius: 100 },
   editDot: { position: 'absolute', right: -4, bottom: -2, backgroundColor: '#fff', borderRadius: 10, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   fieldLbl: { color: '#cfc6e6', fontSize: 11, marginBottom: 2 },
-  input: { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, minWidth: 170, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
+  input: { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, minWidth: 130, width: 140, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
   rankTxt: { color: '#3a2400', fontWeight: '900', fontSize: 15 },
   googleBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   googleG: { color: '#4285F4', fontWeight: '900', fontSize: 16, marginRight: 6 },
