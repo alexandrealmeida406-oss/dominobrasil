@@ -3,7 +3,7 @@
   "short_name": "Dominó",
   "start_url": "/",
   "scope": "/",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "landscape",
   "background_color": "#2b1838",
   "theme_color": "#2b1838",
@@ -25,5 +25,10 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "id": "/"
 }
