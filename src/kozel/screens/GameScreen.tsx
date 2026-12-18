@@ -345,7 +345,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
           </Pressable>
         ))}
       </View>
-      <Pressable onPress={() => setPanel('menu')} style={[styles.gear, { left: W * 0.888, top: H * 0.025 }]}>
+      <Pressable onPress={() => setPanel('menu')} hitSlop={12} style={[styles.gear, { left: W * 0.885, top: H * 0.045 }]}>
         <Text style={{ fontSize: H * 0.05, color: '#fff' }}>⚙︎</Text>
       </Pressable>
 
@@ -646,7 +646,7 @@ const styles = StyleSheet.create({
   byTile: { width: 12, height: 22, borderRadius: 2, backgroundColor: '#cfcfcf', borderWidth: 1, borderColor: '#888' },
   byCount: { color: '#ddd', fontWeight: '800', marginTop: 4, fontSize: 15 },
   chatBtn: { backgroundColor: '#2f8fe6', borderRadius: 8, borderBottomWidth: 4, borderBottomColor: '#1a5fa6', alignItems: 'center', justifyContent: 'center' },
-  gear: { position: 'absolute', width: 34, height: 34, borderRadius: 17, backgroundColor: '#2f8fe6', alignItems: 'center', justifyContent: 'center' },
+  gear: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: '#2f8fe6', alignItems: 'center', justifyContent: 'center' },
   hand: { position: 'absolute', flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', zIndex: 40 },
   ptsPill: { marginTop: 6, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 30, paddingHorizontal: 14, paddingVertical: 4 },
   ptsTxt: { color: '#f3ead6', fontWeight: '800', fontSize: 14 },

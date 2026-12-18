@@ -63,6 +63,12 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.535983953306-5k6t7jv8f3m3m97j1kj1avse8bsienf3"
         }
+      ],
+      [
+        "expo-status-bar",
+        {
+          "hidden": true
+        }
       ]
     ]
   }
