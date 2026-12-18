@@ -43,6 +43,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
   const target = 4; // raio de 4
   const [mode, setMode] = useState('2x2');
   const okName = name.trim().length >= 2;
+  const mesa = code.trim().toUpperCase(); // código da mesa em maiúsculas só na hora de usar
   const narrow = W < 780; // celular pequeno deitado: barra de cima compacta
   const m = MODES.find((x) => x.key === mode)!;
   const opt: RoomOptions = { capacity: m.capacity, teams: m.teams, target };
@@ -103,17 +104,20 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <TextInput
             value={code}
-            onChangeText={(t) => setCode(t.toUpperCase())}
+            onChangeText={setCode} // sem mexer no texto enquanto digita (o teclado do iPhone se perdia)
+            autoCorrect={false}
+            autoComplete="off"
+            spellCheck={false}
             placeholder="CÓDIGO"
             placeholderTextColor="#9a8fb0"
             autoCapitalize="characters"
             maxLength={5}
-            style={[styles.input, narrow ? styles.inputNarrow : { width: 140, minWidth: 120 }, { letterSpacing: 1, textAlign: 'center' }]}
+            style={[styles.input, narrow ? styles.inputNarrow : { width: 140, minWidth: 120 }, { letterSpacing: 1, textAlign: 'center', textTransform: 'uppercase' }]}
           />
           <Pressable
-            disabled={!okName || code.length !== 5 || busy}
-            onPress={() => onJoin(profile(), code)}
-            style={[styles.smallBtn, narrow && { paddingHorizontal: 9, marginLeft: 5 }, (!okName || code.length !== 5 || busy) && { opacity: 0.4 }]}
+            disabled={!okName || mesa.length !== 5 || busy}
+            onPress={() => onJoin(profile(), mesa)}
+            style={[styles.smallBtn, narrow && { paddingHorizontal: 9, marginLeft: 5 }, (!okName || mesa.length !== 5 || busy) && { opacity: 0.4 }]}
           >
             <Text style={styles.smallBtnTxt}>ENTRAR</Text>
           </Pressable>
@@ -147,7 +151,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
       </View>
       {/* avisos acima da barra de baixo (antes ficavam escondidos atrás dela) */}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: H * 0.275, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
-        {!okName && <Text style={styles.hint}>{code.length === 5 ? `Digite seu apelido e toque ENTRAR para ir à mesa ${code}` : 'Digite seu apelido para jogar'}</Text>}
+        {!okName && <Text style={styles.hint}>{mesa.length === 5 ? `Digite seu apelido e toque ENTRAR para ir à mesa ${mesa}` : 'Digite seu apelido para jogar'}</Text>}
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
 
