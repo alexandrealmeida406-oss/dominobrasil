@@ -32,7 +32,7 @@
     "web:deploy": "npm run web:build && firebase deploy --only hosting",
     "rules:deploy": "firebase deploy --only firestore:rules",
     "android:apk": "eas build --platform android --profile preview",
-    "test": "node --no-warnings --experimental-strip-types test/sim.ts && node --no-warnings --experimental-strip-types test/fecho.ts && node --no-warnings --experimental-strip-types test/dobres.ts"
+    "test": "node --no-warnings --experimental-strip-types test/sim.ts && node --no-warnings --experimental-strip-types test/fecho.ts && node --no-warnings --experimental-strip-types test/dobres.ts && node --no-warnings --experimental-strip-types test/layout.ts"
   },
   "private": true
 }

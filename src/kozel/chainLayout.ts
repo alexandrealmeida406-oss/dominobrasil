@@ -83,19 +83,21 @@ function tryLayout(chain: Placed[], leftCount: number, W: number, H: number, S: 
         // curva: a peça da quina vai no novo sentido, encostada na anterior
         if (di >= dirs.length - 1) return null;
         const nd = dirs[++di];
-        const [a, b] = orient(it.near, it.far, nd);
+        const [a, b] = dbl ? [it.near, it.far] : orient(it.near, it.far, nd);
         if (isH(nd)) {
-          const w = 2 * S, h = S;
+          // dobre na quina também fica atravessado (de pé, já que a fila agora é deitada)
+          const w = dbl ? S : 2 * S, h = dbl ? 2 * S : S;
           const yc = dir === 'up' ? last.y + S / 2 : last.y + last.h - S / 2;
           const x = nd === 'left' ? last.x - g - w : last.x + last.w + g;
-          r = { x, y: yc - h / 2, w, h, a, b, horizontal: true, index: it.index };
+          r = { x, y: yc - h / 2, w, h, a, b, horizontal: !dbl, index: it.index };
           axis = yc;
           cursor = nd === 'left' ? x : x + w;
         } else {
-          const w = S, h = 2 * S;
+          // dobre na quina fica deitado, atravessado na fila que sobe/desce
+          const w = dbl ? 2 * S : S, h = dbl ? S : 2 * S;
           const xc = dir === 'right' ? last.x + last.w - S / 2 : last.x + S / 2;
           const y = nd === 'up' ? last.y - g - h : last.y + last.h + g;
-          r = { x: xc - w / 2, y, w, h, a, b, horizontal: false, index: it.index };
+          r = { x: xc - w / 2, y, w, h, a, b, horizontal: dbl, index: it.index };
           axis = xc;
           cursor = nd === 'up' ? y : y + h;
         }
