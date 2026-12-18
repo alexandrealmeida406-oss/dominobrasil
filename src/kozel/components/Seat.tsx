@@ -114,8 +114,11 @@ export function Plate({ team, name, score, target, width, me }: { team: 'A' | 'B
 export function Bubble({ text, kind }: { text: string; kind: 'pass' | 'emoji' | 'phrase' }) {
   if (kind === 'pass')
     return (
-      <View style={styles.passBox}>
-        <Text style={styles.passTxt}>PASSOU</Text>
+      // mesmo lugar e formato dos balões de frase, mas laranja: dá pra ver na hora quem passou
+      <View style={{ width: 190, alignItems: 'flex-start' }}>
+        <View style={styles.passBox}>
+          <Text style={styles.passTxt}>✋ PASSOU</Text>
+        </View>
       </View>
     );
   return (
@@ -135,8 +138,8 @@ const styles = StyleSheet.create({
   plateNameTxt: { fontWeight: '800' },
   plateScore: { backgroundColor: 'rgba(20,14,24,0.75)', borderBottomLeftRadius: 8, borderBottomRightRadius: 8, paddingVertical: 3, alignItems: 'center' },
   plateScoreTxt: { color: '#e8e2d4', fontWeight: '800', fontSize: 13 },
-  passBox: { backgroundColor: 'rgba(150,200,140,0.9)', borderWidth: 1, borderColor: '#5f8f5a', borderRadius: 4, paddingHorizontal: 8, paddingVertical: 2 },
-  passTxt: { color: '#2f5a2c', fontWeight: '900', fontSize: 11, letterSpacing: 0.5 },
+  passBox: { backgroundColor: '#ff8a1f', borderWidth: 2, borderColor: '#fff', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 3, elevation: 4 },
+  passTxt: { color: '#fff', fontWeight: '900', fontSize: 14, letterSpacing: 0.5 },
   bubble: { backgroundColor: '#fff', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 5, maxWidth: 190, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 3, elevation: 4 },
   bubbleTxt: { color: '#222', fontWeight: '700', fontSize: 13 },
 });
