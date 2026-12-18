@@ -19,9 +19,25 @@ function isTouch() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 }
 
+// enquanto o teclado do celular está aberto (digitando apelido/código), a tela "encolhe":
+// o jogo ignora essa mudança para não trocar o layout nem girar a tela sem motivo
+let lastW = 0;
+let lastH = 0;
+function typing(): boolean {
+  const el = document.activeElement as HTMLElement | null;
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && isTouch();
+}
+
 function apply() {
-  const sw = window.innerWidth;
-  const sh = window.innerHeight;
+  let sw = window.innerWidth;
+  let sh = window.innerHeight;
+  if (typing() && lastW && lastH) {
+    sw = lastW;
+    sh = lastH;
+  } else {
+    lastW = sw;
+    lastH = sh;
+  }
   rotated = isTouch() && sh > sw;
   // o iOS novo já tira a faixa de hora/bateria da área do site; descontar de novo empurrava a tela
   inset = 0;
@@ -65,6 +81,8 @@ export function setupWebScale() {
   if (document.body) apply();
   else document.addEventListener('DOMContentLoaded', apply);
   window.addEventListener('resize', apply);
+  // saiu do campo de texto (teclado fechou): volta a medir a tela de verdade
+  document.addEventListener('focusout', () => setTimeout(() => window.dispatchEvent(new Event('resize')), 300));
   const D: any = Dimensions;
   const get = D.get.bind(D);
   D.get = (dim: 'window' | 'screen') => {
