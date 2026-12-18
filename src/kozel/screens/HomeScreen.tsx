@@ -89,7 +89,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
                 {!narrow && <Text style={styles.accountTxt}>✓ {(google.name || google.email).split(' ')[0]}</Text>}
                 {narrow && <Text style={styles.accountTxt}>✓</Text>}
                 <Pressable onPress={onSignOut} disabled={busy} hitSlop={8}>
-                  <Text style={styles.accountOut}>Sair</Text>
+                  <Text style={styles.accountOut}>Sair da conta</Text>
                 </Pressable>
               </View>
             ) : (
