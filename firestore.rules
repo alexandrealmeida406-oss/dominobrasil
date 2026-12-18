@@ -23,5 +23,13 @@ service cloud.firestore {
     match /kozelPairs/{pair} {
       allow read, write: if request.auth != null;
     }
+
+    // Textos editáveis (frases da mesa, lambretinha, aviso): todos leem; o app só
+    // consegue CRIAR o documento na 1ª vez. Mudanças: pelo console do Firebase.
+    match /config/{doc} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if false;
+    }
   }
 }

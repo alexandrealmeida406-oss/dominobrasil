@@ -5,7 +5,7 @@ import GameScreen from './GameScreen';
 import { Action, applyAction, autoAction, botAction, botRedealChoice, BOT_NAMES, createGame, isBot } from '../engine';
 import { Room, RoomOptions } from '../online';
 import { AVATARS } from '../components/avatars';
-import { BOT_PHRASES } from '../phrases';
+import { getTexts } from '../texts';
 
 
 function newRoom(name: string, avatar: string, opt: RoomOptions, photo = ''): Room {
@@ -66,7 +66,8 @@ export default function LocalGame({ name, avatar, photo = '', opt, onExit }: { n
       // de vez em quando o bot manda um emoji/frase
       if (Math.random() < 0.08) {
         const uid = cur.players[cur.turn].uid;
-        const text = BOT_PHRASES[Math.floor(Math.random() * BOT_PHRASES.length)];
+        const bp = getTexts().frasesBots; // editável no Firebase (config/textos)
+        const text = bp[Math.floor(Math.random() * bp.length)];
         setRoom((r) => (ref.current = { ...r, bubbles: { ...r.bubbles, [uid]: { text, at: Date.now() } } }));
       }
     }, delay);

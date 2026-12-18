@@ -33,6 +33,7 @@ import LocalGame from './src/kozel/screens/LocalGame';
 import RankingScreen from './src/kozel/screens/RankingScreen';
 import { loadActiveRoom, loadLoginChoice, loadProfile, LoginChoice, Profile, saveActiveRoom, saveLoginChoice, saveProfile } from './src/kozel/storage';
 import LoginScreen from './src/kozel/screens/LoginScreen';
+import { loadTexts } from './src/kozel/texts';
 import ExitApp from './src/kozel/components/ExitApp';
 import { initAds } from './src/kozel/ads';
 
@@ -91,6 +92,7 @@ export default function App() {
     return watchUser((u) => {
       if (!u) return;
       setUid(u.uid);
+      loadTexts(); // frases/avisos editáveis no Firebase
       const g = isGoogleUser(u);
       setGoogle(g ? googleInfo(u) : null);
       if (g) {

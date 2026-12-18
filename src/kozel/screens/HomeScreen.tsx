@@ -9,6 +9,7 @@ import { RaioCross } from '../components/Raio';
 import { pickProfilePhoto } from '../photo';
 import { Profile } from '../storage';
 import { googleLoginAvailable } from '../firebase';
+import { useTexts } from '../texts';
 
 interface Props {
   busy: boolean;
@@ -44,7 +45,8 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
   const [mode, setMode] = useState('2x2');
   const okName = name.trim().length >= 2;
   const mesa = code.trim().toUpperCase(); // código da mesa em maiúsculas só na hora de usar
-  const narrow = W < 780; // celular pequeno deitado: barra de cima compacta
+  const narrow = W < 780;
+  const { aviso } = useTexts(); // recado editável no Firebase (config/textos → aviso) // celular pequeno deitado: barra de cima compacta
   const m = MODES.find((x) => x.key === mode)!;
   const opt: RoomOptions = { capacity: m.capacity, teams: m.teams, target };
 
@@ -151,6 +153,11 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
       </View>
       {/* avisos acima da barra de baixo (antes ficavam escondidos atrás dela) */}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: H * 0.275, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
+        {!!aviso && (
+          <View style={[styles.aviso, { top: H * 0.19, maxWidth: W * 0.33 }]}>
+            <Text style={styles.avisoTxt}>📣 {aviso}</Text>
+          </View>
+        )}
         {!okName && <Text style={styles.hint}>{mesa.length === 5 ? `Digite seu apelido e toque ENTRAR para ir à mesa ${mesa}` : 'Digite seu apelido para jogar'}</Text>}
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
@@ -247,6 +254,8 @@ const styles = StyleSheet.create({
   fieldLbl: { color: '#cfc6e6', fontSize: 11, marginBottom: 2 },
   input: { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, minWidth: 130, width: 140, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
+  aviso: { position: 'absolute', left: 14, backgroundColor: 'rgba(20,16,36,0.85)', borderRadius: 12, borderWidth: 2, borderColor: '#ffd84a', paddingHorizontal: 12, paddingVertical: 8, zIndex: 6 },
+  avisoTxt: { color: '#fff', fontWeight: '800', fontSize: 14 },
   inputNarrow: { width: 104, minWidth: 96, fontSize: 14, paddingHorizontal: 7 },
   rankTxt: { color: '#3a2400', fontWeight: '900', fontSize: 15 },
   googleBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },

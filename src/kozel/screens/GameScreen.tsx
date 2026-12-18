@@ -7,7 +7,7 @@ import Tile from '../components/Tile';
 import { Avatar, Bubble, Plate, TileCount } from '../components/Seat';
 import { ChainTile, FlyingBack, HandTile, haptic, PopIn } from '../components/Motion';
 import { RaioBoard } from '../components/Raio';
-import { PHRASES } from '../phrases';
+import { useTexts } from '../texts';
 import { showEndGameAd } from '../ads';
 import { layoutChain, TileRect } from '../chainLayout';
 import { Action, canPlay, doublesIn, fitSides, GameState, handOf, hi, lo, Placed, playableSides, Side, sideOf, Tile as TileT } from '../engine';
@@ -32,6 +32,7 @@ type Pt = { x: number; y: number };
 
 export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, onRematch, onExit, nowOverride }: Props) {
   const { width: W, height: H } = useWindowDimensions();
+  const texts = useTexts(); // frases e faixa da lambretinha (editáveis no Firebase)
   const g = room.game as GameState;
   const n = g.players.length;
   const me = Math.max(0, g.players.findIndex((p) => p.uid === uid));
@@ -537,7 +538,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
           {lambreta && (
             <PopIn>
               <View style={styles.lambreta}>
-                <Text style={styles.lambretaTxt}>🛵 LAMBRETINHA!!!!</Text>
+                <Text style={styles.lambretaTxt}>{texts.lambretinha}</Text>
                 <Text style={styles.lambretaSub}>
                   {lambretaVitimas} de {g.settings.target} a 0
                 </Text>
@@ -592,7 +593,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
       {panel === 'phrase' && (
         <View style={[styles.panel, { right: W * 0.15, top: H * 0.08, width: W * 0.34, height: H * 0.72 }]}>
           <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-            {PHRASES.map((ph) => (
+            {texts.frases.map((ph) => (
               <Pressable key={ph} onPress={() => (onBubble(ph), setPanel(null))} style={[styles.phrase, { width: '49%' }]}>
                 <Text style={styles.phraseTxt}>
                   {ph}
