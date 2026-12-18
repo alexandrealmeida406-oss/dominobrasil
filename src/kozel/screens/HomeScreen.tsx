@@ -42,6 +42,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
   const target = 4; // raio de 4
   const [mode, setMode] = useState('2x2');
   const okName = name.trim().length >= 2;
+  const narrow = W < 780; // celular pequeno deitado: barra de cima compacta
   const m = MODES.find((x) => x.key === mode)!;
   const opt: RoomOptions = { capacity: m.capacity, teams: m.teams, target };
 
@@ -71,12 +72,12 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           </Pressable>
           <View style={{ marginLeft: 10 }}>
             <Text style={styles.fieldLbl}>Apelido</Text>
-            <TextInput value={name} onChangeText={setName} placeholder="Seu nome" placeholderTextColor="#9a8fb0" style={styles.input} maxLength={14} />
+            <TextInput value={name} onChangeText={setName} placeholder="Seu nome" placeholderTextColor="#9a8fb0" style={[styles.input, narrow && styles.inputNarrow]} maxLength={14} />
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable onPress={onRanking} style={styles.rankBtn}>
-            <Text style={styles.rankTxt}>🏆 RANKING</Text>
+          <Pressable onPress={onRanking} style={[styles.rankBtn, narrow && { paddingHorizontal: 8 }]}>
+            <Text style={[styles.rankTxt, narrow && { fontSize: 13 }]}>{narrow ? '🏆' : '🏆 RANKING'}</Text>
           </Pressable>
           {googleLoginAvailable &&
             (google ? (
@@ -92,7 +93,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
               <View style={{ alignItems: 'center', marginLeft: 10 }}>
                 <Pressable disabled={busy} onPress={() => onGoogle(profile())} style={[styles.googleBtn, busy && { opacity: 0.5 }]}>
                   <Text style={styles.googleG}>G</Text>
-                  <Text style={styles.googleTxt}>Entrar com Google</Text>
+                  <Text style={styles.googleTxt}>{narrow ? 'Entrar' : 'Entrar com Google'}</Text>
                 </Pressable>
                 <Text style={styles.anonTxt}>ou jogue sem conta</Text>
               </View>
@@ -106,12 +107,12 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
             placeholderTextColor="#9a8fb0"
             autoCapitalize="characters"
             maxLength={5}
-            style={[styles.input, { width: 140, minWidth: 120, letterSpacing: 1, textAlign: 'center' }]}
+            style={[styles.input, narrow ? styles.inputNarrow : { width: 140, minWidth: 120 }, { letterSpacing: 1, textAlign: 'center' }]}
           />
           <Pressable
             disabled={!okName || code.length !== 5 || busy}
             onPress={() => onJoin(profile(), code)}
-            style={[styles.smallBtn, (!okName || code.length !== 5 || busy) && { opacity: 0.4 }]}
+            style={[styles.smallBtn, narrow && { paddingHorizontal: 9, marginLeft: 5 }, (!okName || code.length !== 5 || busy) && { opacity: 0.4 }]}
           >
             <Text style={styles.smallBtnTxt}>ENTRAR</Text>
           </Pressable>
@@ -120,7 +121,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
 
       {/* cartão do modo */}
       <View style={{ alignItems: 'center', marginTop: H * 0.02 }}>
-        <View style={[styles.modeCard, { width: W * 0.24, height: H * 0.5 }]}>
+        <View style={[styles.modeCard, { width: W * 0.24, minWidth: 190, height: H * 0.47 }]}>
           <View style={styles.art}>
             <View style={{ transform: [{ rotate: '-18deg' }], position: 'absolute', left: '14%', top: '16%' }}>
               <Tile a={6} b={6} size={H * 0.06} />
@@ -241,6 +242,7 @@ const styles = StyleSheet.create({
   fieldLbl: { color: '#cfc6e6', fontSize: 11, marginBottom: 2 },
   input: { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, minWidth: 130, width: 140, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
+  inputNarrow: { width: 104, minWidth: 96, fontSize: 14, paddingHorizontal: 7 },
   rankTxt: { color: '#3a2400', fontWeight: '900', fontSize: 15 },
   googleBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
   googleG: { color: '#4285F4', fontWeight: '900', fontSize: 16, marginRight: 6 },

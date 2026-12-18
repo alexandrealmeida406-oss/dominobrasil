@@ -2,6 +2,7 @@
 // tocar, entrar na distribuição/compra) e pedras viradas voando até os avatares.
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, PanResponder, View } from 'react-native';
+import { deltaToApp, pointToApp } from '../webScale';
 import Tile from './Tile';
 
 import * as Haptics from 'expo-haptics';
@@ -111,7 +112,7 @@ export function HandTile({
           dragging.current = true;
           props.current.onDragStart();
         }
-        if (dragging.current) pan.setValue({ x: g.dx, y: g.dy });
+        if (dragging.current) pan.setValue(deltaToApp(g.dx, g.dy));
       },
       onPanResponderRelease: (_, g) => {
         if (!dragging.current) {
@@ -119,7 +120,8 @@ export function HandTile({
           return;
         }
         dragging.current = false;
-        const played = props.current.onDrop(g.moveX, g.moveY);
+        const p = pointToApp(g.moveX, g.moveY);
+        const played = props.current.onDrop(p.x, p.y);
         props.current.onDragEnd();
         if (!played) Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, friction: 9, tension: 45 }).start();
       },
