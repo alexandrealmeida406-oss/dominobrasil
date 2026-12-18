@@ -1,0 +1,16 @@
+# Página principal e manifesto: sempre confere se tem versão nova
+# (o atalho do iPhone na tela inicial guardava a versão antiga).
+/
+  Cache-Control: no-cache, no-store, must-revalidate
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+/manifest.json
+  Cache-Control: no-cache
+/baixar/*
+  Cache-Control: no-cache
+/android/*
+  Cache-Control: no-cache
+
+# Arquivos do jogo têm o nome com código de versão: podem ficar guardados por muito tempo
+/_expo/static/*
+  Cache-Control: public, max-age=31536000, immutable
