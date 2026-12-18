@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StatusBar, View } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { ensureSignedIn, googleInfo, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
+import { ensureSignedIn, googleInfo, googleLoginAvailable, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
@@ -25,13 +25,19 @@ import LobbyScreen from './src/kozel/screens/LobbyScreen';
 import GameScreen from './src/kozel/screens/GameScreen';
 import LocalGame from './src/kozel/screens/LocalGame';
 import RankingScreen from './src/kozel/screens/RankingScreen';
-import { loadProfile, Profile, saveProfile } from './src/kozel/storage';
+import { loadLoginChoice, loadProfile, LoginChoice, Profile, saveLoginChoice, saveProfile } from './src/kozel/storage';
+import LoginScreen from './src/kozel/screens/LoginScreen';
 import { initAds } from './src/kozel/ads';
 
 export default function App() {
   const [uid, setUid] = useState<string | null>(null);
   const [google, setGoogle] = useState<{ name: string; email: string; photo: string } | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  // tela de entrada (Google ou visitante) antes do jogo; só no site, onde o Google funciona
+  const [choice, setChoice] = useState<LoginChoice | null | undefined>(undefined);
+  useEffect(() => {
+    loadLoginChoice().then(setChoice);
+  }, []);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('');
   const [photo, setPhoto] = useState('');
@@ -86,6 +92,8 @@ export default function App() {
         photo: g.photo || current.photo || '',
       };
       remember(p);
+      setChoice('google');
+      saveLoginChoice('google');
     });
   }
 
@@ -156,7 +164,25 @@ export default function App() {
   if (ranking) return <RankingScreen uid={uid} onBack={() => setRanking(false)} />;
   if (local) return <LocalGame name={name || 'Você'} avatar={avatar} photo={photo} opt={local} onExit={() => setLocal(null)} />;
 
-  if (!uid && !error) {
+  const needLogin = googleLoginAvailable && choice !== undefined && !choice && !google && uid;
+  if (needLogin) {
+    return (
+      <>
+        <StatusBar hidden />
+        <LoginScreen
+          busy={busy}
+          error={error}
+          onGoogle={() => loginGoogle({ name, avatar, photo })}
+          onGuest={() => {
+            setChoice('guest');
+            saveLoginChoice('guest');
+          }}
+        />
+      </>
+    );
+  }
+
+  if ((!uid && !error) || (googleLoginAvailable && choice === undefined)) {
     return (
       <View style={{ flex: 1, backgroundColor: '#2b1838', justifyContent: 'center' }}>
         <ActivityIndicator color="#ffd84a" />
@@ -183,7 +209,13 @@ export default function App() {
           onRanking={() => setRanking(true)}
           google={google}
           onGoogle={loginGoogle}
-          onSignOut={() => run(signOutGoogle)}
+          onSignOut={() =>
+            run(async () => {
+              await signOutGoogle();
+              setChoice(null); // volta para a tela de entrada
+              saveLoginChoice(null);
+            })
+          }
           onBots={(p, opt) => {
             remember(p);
             setLocal(opt);
