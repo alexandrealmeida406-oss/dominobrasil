@@ -31,7 +31,7 @@ export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { 
   }, [tab]);
 
   const losers = tab === 'losers';
-  const av = H * 0.1;
+  const av = Math.min(H * 0.075, 34); // cartões mais compactos
 
   return (
     <View style={styles.root}>
@@ -60,7 +60,7 @@ export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { 
         <FlatList
           data={rows}
           keyExtractor={(r) => r.id}
-          contentContainerStyle={{ paddingHorizontal: '6%', paddingBottom: 20 }}
+          contentContainerStyle={{ paddingHorizontal: '6%', paddingBottom: 20, paddingTop: 2 }}
           renderItem={({ item, index }) => {
             const mine = uid !== null && item.id.split('__').includes(uid);
             const pct = item.games ? Math.round(((losers ? item.losses : item.wins) / item.games) * 100) : 0;
@@ -85,7 +85,7 @@ export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { 
                     {item.lambretasLevadas ? ` · levou ${item.lambretasLevadas} lambreta${item.lambretasLevadas > 1 ? 's' : ''}` : ''}
                   </Text>
                 </View>
-                <View style={{ alignItems: 'center', minWidth: 70 }}>
+                <View style={{ alignItems: 'center', minWidth: 58 }}>
                   <Text style={[styles.big, losers && { color: '#ff8a7a' }]}>{tab === 'games' ? item.games : losers ? item.losses : item.wins}</Text>
                   <Text style={styles.sub}>{tab === 'games' ? 'jogos' : losers ? 'derrotas' : 'vitórias'}</Text>
                 </View>
@@ -109,10 +109,10 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: '#2f8fe6' },
   tabTxt: { color: '#c9c2dc', fontWeight: '800', fontSize: 15 },
   empty: { color: '#d9d2ea', textAlign: 'center', marginTop: 40, paddingHorizontal: 40, fontSize: 15 },
-  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 12, padding: 8, marginTop: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 10, paddingVertical: 5, paddingHorizontal: 8, marginTop: 5 },
   rowMine: { borderWidth: 2, borderColor: '#ffd84a' },
-  pos: { color: '#fff', fontWeight: '900', fontSize: 20, width: 46, textAlign: 'center' },
-  name: { color: '#fff', fontWeight: '900', fontSize: 16 },
-  sub: { color: '#b9b2cc', fontSize: 12, marginTop: 2 },
-  big: { color: '#7fe39a', fontWeight: '900', fontSize: 24 },
+  pos: { color: '#fff', fontWeight: '900', fontSize: 16, width: 36, textAlign: 'center' },
+  name: { color: '#fff', fontWeight: '900', fontSize: 14 },
+  sub: { color: '#b9b2cc', fontSize: 11, marginTop: 1 },
+  big: { color: '#7fe39a', fontWeight: '900', fontSize: 19 },
 });
