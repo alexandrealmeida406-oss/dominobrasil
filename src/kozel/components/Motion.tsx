@@ -1,6 +1,6 @@
 // Peças animadas da mesa: pedra que voa até a ponta, pedra da mão (arrastar,
 // tocar, entrar na distribuição/compra) e pedras viradas voando até os avatares.
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Animated, Easing, PanResponder, View } from 'react-native';
 import { deltaToApp, pointToApp } from '../webScale';
 import Tile from './Tile';
@@ -71,10 +71,12 @@ export function HandTile({
   onDragStart,
   onDragEnd,
   onDrop,
+  slotX = 0,
 }: {
   a: number;
   b: number;
   size: number;
+  slotX?: number; // posição da pedra na mão (muda ao reorganizar): a pedra desliza até o lugar novo
   bright: boolean;
   selected: boolean;
   enter: { dx: number; dy: number; delay: number } | null;
@@ -89,6 +91,27 @@ export function HandTile({
   const props = useRef({ bright, onTap, onDragStart, onDragEnd, onDrop });
   props.current = { bright, onTap, onDragStart, onDragEnd, onDrop };
   const dragging = useRef(false);
+
+  // reorganizar a mão: quando o lugar da pedra muda, ela desliza do lugar antigo até o novo
+  // (a pedra que foi arrastada sai de onde foi solta, sem pulo)
+  const shift = useRef(new Animated.Value(0)).current;
+  const prevX = useRef(slotX);
+  const justDropped = useRef(false);
+  useLayoutEffect(() => {
+    const d = prevX.current - slotX;
+    prevX.current = slotX;
+    if (!d && !justDropped.current) return;
+    let fromDrag = 0;
+    if (justDropped.current) {
+      fromDrag = (pan.x as any).__getValue?.() ?? 0;
+      pan.x.setValue(0);
+      justDropped.current = false;
+      Animated.spring(pan.y, { toValue: 0, useNativeDriver: true, friction: 10, tension: 60 }).start();
+    }
+    shift.stopAnimation();
+    shift.setValue(((shift as any).__getValue?.() ?? 0) + d + fromDrag);
+    Animated.spring(shift, { toValue: 0, useNativeDriver: true, friction: 10, tension: 60 }).start();
+  }, [slotX]);
 
   useEffect(() => {
     if (!enter) return;
@@ -124,7 +147,7 @@ export function HandTile({
         const played = props.current.onDrop(p.x, p.y);
         props.current.onDragEnd();
         if (played === 'reorder') {
-          pan.setValue({ x: 0, y: 0 }); // já está no lugar novo da mão
+          justDropped.current = true; // a pedra desliza de onde foi solta até o lugar novo (ver useLayoutEffect)
           return;
         }
         if (!played) Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, friction: 9, tension: 45 }).start();
@@ -144,7 +167,7 @@ export function HandTile({
         zIndex: 40,
         opacity: enterT.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
         transform: [
-          { translateX: Animated.add(pan.x, enterT.interpolate({ inputRange: [0, 1], outputRange: [enter?.dx ?? 0, 0] })) },
+          { translateX: Animated.add(Animated.add(pan.x, shift), enterT.interpolate({ inputRange: [0, 1], outputRange: [enter?.dx ?? 0, 0] })) },
           {
             translateY: Animated.add(
               Animated.add(pan.y, enterT.interpolate({ inputRange: [0, 1], outputRange: [enter?.dy ?? 0, 0] })),

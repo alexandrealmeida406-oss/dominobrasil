@@ -410,6 +410,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
                   a={lo(t)}
                   b={hi(t)}
                   size={handHalf}
+                  slotX={slot.x}
                   bright={ok}
                   selected={selected === t}
                   enter={enter}
