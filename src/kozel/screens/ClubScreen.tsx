@@ -1,6 +1,6 @@
 // "O Clube" — a história do Clube do Dominó, membros, homenagem e código de conduta (texto do Alexandre).
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 const MEMBROS = [
   'Alexandre Almeida', 'Bruno Almeida', 'Calão', 'Ciderval', 'Eduardo', 'Erick Almeida', 'Gabriel Almeida',
@@ -18,6 +18,15 @@ const CONDUTA = [
   'Não inventar problemas de conexão quando estiver perdendo.',
   'Participar dos encontros e fortalecer o clube.',
   'Nunca esquecer que estamos aqui para nos divertir.',
+];
+
+// Fotos do clube — para adicionar mais: coloque o .jpg em assets/club/ e uma linha aqui
+const FOTOS: { src: any; legenda: string; ratio: number }[] = [
+  {
+    src: require('../../../assets/club/trofeus-calao.jpg'),
+    legenda: 'Os troféus que o Calão diz ter comprado… ops, GANHADO em torneios de dominó em Barueri 🏆😂',
+    ratio: 720 / 960,
+  },
 ];
 
 const B = ({ children }: { children: React.ReactNode }) => <Text style={{ fontWeight: '900', color: '#fff' }}>{children}</Text>;
@@ -61,6 +70,20 @@ export default function ClubScreen({ onBack }: { onBack: () => void }) {
           uma possível lambretinha.
         </Text>
         <Text style={styles.p}>A distância deixou de ser desculpa. A falta de habilidade, infelizmente, ainda não tem solução! 😂</Text>
+
+        <Text style={styles.h}>📸 Galeria do Clube</Text>
+        <View style={styles.gallery}>
+          {FOTOS.map((f) => {
+            const w = Math.min(W - pad * 2, 340);
+            return (
+              <View key={f.legenda} style={[styles.photo, { width: w }]}>
+                <Image source={f.src} style={{ width: w - 12, height: (w - 12) / f.ratio, borderRadius: 8 }} resizeMode="cover" />
+                <Text style={styles.caption}>{f.legenda}</Text>
+              </View>
+            );
+          })}
+        </View>
+        <Text style={[styles.p, { fontStyle: 'italic', opacity: 0.8 }]}>Logo logo mais fotos por aqui!</Text>
 
         <Text style={styles.h}>👥 Membros oficiais do Clube</Text>
         <Text style={styles.p}>Nosso seleto grupo de atletas de alto rendimento, especialistas em dominó e comentaristas profissionais das jogadas alheias:</Text>
@@ -162,6 +185,9 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
   chip: { backgroundColor: 'rgba(47,143,230,0.3)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, marginRight: 6, marginBottom: 6 },
   chipTxt: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  gallery: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginBottom: 6 },
+  photo: { backgroundColor: '#fff', padding: 6, paddingBottom: 10, borderRadius: 10, margin: 6, transform: [{ rotate: '-1.5deg' }] },
+  caption: { color: '#2b1838', fontWeight: '800', fontSize: 14, marginTop: 8, textAlign: 'center' },
   memorial: { marginTop: 20, backgroundColor: 'rgba(255,216,74,0.08)', borderLeftWidth: 4, borderLeftColor: '#ffd84a', borderRadius: 10, padding: 14 },
   memName: { color: '#fff', fontWeight: '900', fontSize: 17, marginBottom: 8 },
   motto: { color: '#fff', fontWeight: '900', fontSize: 17, marginBottom: 2 },
