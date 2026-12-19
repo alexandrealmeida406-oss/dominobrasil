@@ -147,15 +147,20 @@ export default function App() {
     loadActiveRoom().then(async (c) => {
       if (!c || code) return;
       const r = await getRoom(c).catch(() => null);
-      const alive = r && r.status !== 'lobby' && r.game && r.game.phase !== 'gameOver' && r.playerUids?.includes(uid!) && !r.quit?.[uid!];
+      const mine = !!r && r.playerUids?.includes(uid!) && !r.quit?.[uid!];
+      if (mine && r!.status === 'lobby') {
+        setCode(c); // estava esperando a mesa encher (ex.: saiu pra mandar o convite): volta direto
+        return;
+      }
+      const alive = mine && r!.game && r!.game.phase !== 'gameOver';
       if (alive) setResume(c);
       else saveActiveRoom(null);
     });
   }, [ready]);
-  // guarda a mesa enquanto a partida rola; apaga quando termina
+  // guarda a mesa desde que entrou (espera e partida); apaga quando a partida termina
   useEffect(() => {
-    if (!code || !room || room.status === 'lobby' || !room.game) return;
-    saveActiveRoom(room.game.phase === 'gameOver' ? null : code);
+    if (!code || !room) return;
+    saveActiveRoom(room.game?.phase === 'gameOver' ? null : code);
   }, [code, room?.status, room?.game?.phase]);
 
   // entra sozinho na mesa do convite assim que o jogador estiver pronto (logado e com apelido)
