@@ -139,7 +139,28 @@ export async function joinRoom(code: string, me: Player): Promise<void> {
     if (!snap.exists()) throw new Error('Mesa não encontrada.');
     const room = snap.data() as Room;
     if (room.players.some((p) => p.uid === uid)) return;
-    if (room.status !== 'lobby') throw new Error('Essa partida já começou.');
+    // Voltando para a própria cadeira de outro aparelho/navegador (visitante ganha outro "crachá"):
+    // mesmo apelido + cadeira ausente (ou mesa ainda esperando) → pega a cadeira de volta, com as pedras.
+    const nm = (me.name || '').trim().toLowerCase();
+    const seat = room.players.findIndex(
+      (p) => !isBot(p.uid) && p.name.trim().toLowerCase() === nm && nm.length >= 2 && (room.status === 'lobby' || isAway(room, p.uid) || room.seen?.[p.uid] === undefined),
+    );
+    if (seat >= 0) {
+      const old = room.players[seat].uid;
+      const swap = (list: Player[]) => list.map((p) => (p.uid === old ? { ...cleanPlayer(me), uid } : p));
+      const players = swap(room.players);
+      const upd: Record<string, unknown> = {
+        players,
+        playerUids: players.map((p) => p.uid),
+        [`seen.${uid}`]: Date.now(),
+        notice: { text: `${me.name} voltou para a mesa`, at: Date.now() },
+      };
+      if (room.game) upd.game = { ...room.game, players: swap(room.game.players) };
+      if (room.hostUid === old) upd.hostUid = uid;
+      tx.update(roomRef(code), upd);
+      return;
+    }
+    if (room.status !== 'lobby') throw new Error('Essa partida já começou. Para voltar à sua cadeira, use o mesmo apelido.');
     if (room.players.length >= room.capacity) throw new Error('Mesa cheia.');
     let players = [...room.players, cleanPlayer(me)];
     const full = players.length === room.capacity;
