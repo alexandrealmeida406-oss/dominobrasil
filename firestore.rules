@@ -27,6 +27,11 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == uid;
     }
+    // Quem concluiu o Curso Dominó: todos leem; cada um grava só o próprio
+    match /kozelCourse/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
     match /kozelPairs/{pair} {
       allow read, write: if request.auth != null;
     }

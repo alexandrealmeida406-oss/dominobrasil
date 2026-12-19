@@ -371,7 +371,7 @@ export default function App() {
         <ExitApp />
       </>
     );
-  if (course) return <CourseScreen name={course.name} avatar={course.avatar} photo={course.photo} onExit={() => setCourse(null)} />;
+  if (course) return <CourseScreen name={course.name} avatar={course.avatar} photo={course.photo} uid={uid} onExit={() => setCourse(null)} />;
   if (local) return <LocalGame name={name || 'Você'} avatar={avatar} photo={photo} opt={local} uid={uid} onExit={() => setLocal(null)} />;
 
   const needLogin = profileLoaded && choice !== undefined && gateNeeded && uid;

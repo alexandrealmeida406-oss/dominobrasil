@@ -1,42 +1,75 @@
 // Ranking: 🌐 Online (Duplas · Vencedores · Perdedores · Mais jogaram) e 🤖 Contra bots (sem duplas).
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import FaceAvatar from '../components/avatars';
-import { fetchRanking, RankKind, RankMode, RankRow } from '../online';
+import React, { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import FaceAvatar from "../components/avatars";
+import {
+  CourseRow,
+  fetchCourseDone,
+  fetchRanking,
+  RankKind,
+  RankMode,
+  RankRow,
+} from "../online";
 
 const TABS: { key: RankKind; label: string; icon: string }[] = [
-  { key: 'pairs', label: 'Duplas', icon: '🤝' },
-  { key: 'winners', label: 'Vencedores', icon: '🏆' },
-  { key: 'losers', label: 'Perdedores', icon: '😭' },
-  { key: 'games', label: 'Mais jogaram', icon: '🔥' },
+  { key: "pairs", label: "Duplas", icon: "🤝" },
+  { key: "winners", label: "Vencedores", icon: "🏆" },
+  { key: "losers", label: "Perdedores", icon: "😭" },
+  { key: "games", label: "Mais jogaram", icon: "🔥" },
 ];
-const MEDAL = ['🥇', '🥈', '🥉'];
+const MEDAL = ["🥇", "🥈", "🥉"];
 
-export default function RankingScreen({ uid, onBack, loader = (k, m) => fetchRanking(k, 30, m) }: { uid: string | null; onBack: () => void; loader?: (k: RankKind, m: RankMode) => Promise<RankRow[]> }) {
+export default function RankingScreen({
+  uid,
+  onBack,
+  loader = (k, m) => fetchRanking(k, 30, m),
+}: {
+  uid: string | null;
+  onBack: () => void;
+  loader?: (k: RankKind, m: RankMode) => Promise<RankRow[]>;
+}) {
   const { height: H } = useWindowDimensions();
-  const [mode, setMode] = useState<RankMode>('online');
-  const [tab, setTab] = useState<RankKind>('pairs');
-  const tabs = mode === 'bots' ? TABS.filter((t) => t.key !== 'pairs') : TABS; // contra bots não tem dupla
+  const [mode, setMode] = useState<RankMode>("online");
+  const [tab, setTab] = useState<RankKind>("pairs");
+  const tabs = mode === "bots" ? TABS.filter((t) => t.key !== "pairs") : TABS; // contra bots não tem dupla
   const pickMode = (m: RankMode) => {
     setMode(m);
-    if (m === 'bots' && tab === 'pairs') setTab('winners');
+    if (m === "bots" && tab === "pairs") setTab("winners");
   };
   const [rows, setRows] = useState<RankRow[] | null>(null);
+  const [course, setCourse] = useState<CourseRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     setRows(null);
     setError(null);
-    loader(mode === 'bots' && tab === 'pairs' ? 'winners' : tab, mode)
+    if (mode === "curso") {
+      setCourse(null);
+      fetchCourseDone()
+        .then((r) => alive && (setCourse(r), setRows([])))
+        .catch((e) => alive && setError(e?.message ?? "Sem conexão"));
+      return () => {
+        alive = false;
+      };
+    }
+    loader(mode === "bots" && tab === "pairs" ? "winners" : tab, mode)
       .then((r) => alive && setRows(r))
-      .catch((e) => alive && setError(e?.message ?? 'Sem conexão'));
+      .catch((e) => alive && setError(e?.message ?? "Sem conexão"));
     return () => {
       alive = false;
     };
   }, [tab, mode]);
 
-  const losers = tab === 'losers';
+  const losers = tab === "losers";
   const av = Math.min(H * 0.075, 34); // cartões mais compactos
 
   return (
@@ -47,62 +80,197 @@ export default function RankingScreen({ uid, onBack, loader = (k, m) => fetchRan
         </Pressable>
         <Text style={styles.title}>Ranking</Text>
         <View style={styles.modes}>
-          {(['online', 'bots'] as RankMode[]).map((m) => (
-            <Pressable key={m} onPress={() => pickMode(m)} hitSlop={6} style={[styles.mode, mode === m && styles.modeOn]}>
-              <Text style={[styles.modeTxt, mode === m && { color: '#2b1838' }]} numberOfLines={1}>
-                {m === 'online' ? '🌐 Online' : '🤖 Contra bots'}
+          {(["online", "bots", "curso"] as RankMode[]).map((m) => (
+            <Pressable
+              key={m}
+              onPress={() => pickMode(m)}
+              hitSlop={6}
+              style={[styles.mode, mode === m && styles.modeOn]}
+            >
+              <Text
+                style={[styles.modeTxt, mode === m && { color: "#2b1838" }]}
+                numberOfLines={1}
+              >
+                {m === "online"
+                  ? "🌐 Online"
+                  : m === "bots"
+                    ? "🤖 Contra bots"
+                    : "🎓 Curso"}
               </Text>
             </Pressable>
           ))}
         </View>
       </View>
-      <View style={styles.tabs}>
-        {tabs.map((t) => (
-          <Pressable key={t.key} onPress={() => setTab(t.key)} hitSlop={6} style={[styles.tab, tab === t.key && styles.tabOn]}>
-            <Text style={[styles.tabTxt, tab === t.key && { color: '#fff' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-              {t.icon} {t.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {!rows && !error && <ActivityIndicator color="#ffd84a" style={{ marginTop: 30 }} />}
-      {error && <Text style={styles.empty}>Não consegui carregar o ranking ({error}).</Text>}
-      {rows && rows.length === 0 && (
-        <Text style={styles.empty}>Ainda não tem ninguém aqui. {mode === 'bots' ? 'Termine uma partida contra bots (raio de 4) para entrar aqui!' : 'Termine uma partida online (raio de 4) para entrar no ranking!'}</Text>
+      {mode !== "curso" && (
+        <View style={styles.tabs}>
+          {tabs.map((t) => (
+            <Pressable
+              key={t.key}
+              onPress={() => setTab(t.key)}
+              hitSlop={6}
+              style={[styles.tab, tab === t.key && styles.tabOn]}
+            >
+              <Text
+                style={[styles.tabTxt, tab === t.key && { color: "#fff" }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {t.icon} {t.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       )}
-      {rows && rows.length > 0 && (
+
+      {(mode === "curso" ? !course : !rows) && !error && (
+        <ActivityIndicator color="#ffd84a" style={{ marginTop: 30 }} />
+      )}
+      {error && (
+        <Text style={styles.empty}>
+          Não consegui carregar o ranking ({error}).
+        </Text>
+      )}
+      {mode === "curso" && course && (
+        <FlatList
+          data={course}
+          keyExtractor={(r) => r.id}
+          ListHeaderComponent={
+            <Text
+              style={[
+                styles.sub,
+                { textAlign: "center", fontSize: 13, marginVertical: 6 },
+              ]}
+            >
+              🎓 Quem já concluiu o Curso Dominó (por ordem de chegada)
+            </Text>
+          }
+          ListEmptyComponent={
+            <Text style={styles.empty}>
+              Ninguém concluiu o curso ainda. Seja o primeiro: 🎓 CURSO DOMINÓ
+              na tela inicial!
+            </Text>
+          }
+          contentContainerStyle={{ paddingHorizontal: "6%", paddingBottom: 20 }}
+          renderItem={({ item, index }) => {
+            const mine = uid !== null && item.id === uid;
+            const d = new Date(item.doneAt);
+            const data = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+            return (
+              <View style={[styles.row, mine && styles.rowMine]}>
+                <Text style={styles.pos}>
+                  {index < 3 ? MEDAL[index] : `${index + 1}º`}
+                </Text>
+                <View
+                  style={{
+                    borderRadius: av,
+                    borderWidth: 2,
+                    borderColor: "#1d5a63",
+                  }}
+                >
+                  <FaceAvatar id={item.avatar} photo={item.photo} size={av} />
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text
+                    style={styles.name}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.55}
+                  >
+                    {item.name}
+                    {mine ? "  (você)" : ""}
+                  </Text>
+                  <Text style={styles.sub}>
+                    Concluiu em {data}
+                    {item.times > 1 ? ` · fez ${item.times} vezes` : ""}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 22 }}>🎓</Text>
+              </View>
+            );
+          }}
+        />
+      )}
+      {mode !== "curso" && rows && rows.length === 0 && (
+        <Text style={styles.empty}>
+          Ainda não tem ninguém aqui.{" "}
+          {mode === "bots"
+            ? "Termine uma partida contra bots (raio de 4) para entrar aqui!"
+            : "Termine uma partida online (raio de 4) para entrar no ranking!"}
+        </Text>
+      )}
+      {mode !== "curso" && rows && rows.length > 0 && (
         <FlatList
           data={rows}
           keyExtractor={(r) => r.id}
-          contentContainerStyle={{ paddingHorizontal: '6%', paddingBottom: 20, paddingTop: 2 }}
+          contentContainerStyle={{
+            paddingHorizontal: "6%",
+            paddingBottom: 20,
+            paddingTop: 2,
+          }}
           renderItem={({ item, index }) => {
-            const mine = uid !== null && item.id.split('__').includes(uid);
-            const pct = item.games ? Math.round(((losers ? item.losses : item.wins) / item.games) * 100) : 0;
+            const mine = uid !== null && item.id.split("__").includes(uid);
+            const pct = item.games
+              ? Math.round(
+                  ((losers ? item.losses : item.wins) / item.games) * 100,
+                )
+              : 0;
             return (
               <View style={[styles.row, mine && styles.rowMine]}>
-                <Text style={styles.pos}>{index < 3 ? MEDAL[index] : `${index + 1}º`}</Text>
-                <View style={{ flexDirection: 'row' }}>
+                <Text style={styles.pos}>
+                  {index < 3 ? MEDAL[index] : `${index + 1}º`}
+                </Text>
+                <View style={{ flexDirection: "row" }}>
                   {item.avatars.map((a, i) => (
-                    <View key={i} style={{ marginLeft: i ? -av * 0.25 : 0, borderRadius: av, borderWidth: 2, borderColor: '#1d5a63' }}>
+                    <View
+                      key={i}
+                      style={{
+                        marginLeft: i ? -av * 0.25 : 0,
+                        borderRadius: av,
+                        borderWidth: 2,
+                        borderColor: "#1d5a63",
+                      }}
+                    >
                       <FaceAvatar id={a} photo={item.photos?.[i]} size={av} />
                     </View>
                   ))}
                 </View>
                 <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.55}>
-                    {item.names.join(' e ')}
-                    {mine ? '  (você)' : ''}
+                  <Text
+                    style={styles.name}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.55}
+                  >
+                    {item.names.join(" e ")}
+                    {mine ? "  (você)" : ""}
                   </Text>
                   <Text style={styles.sub}>
-                    {item.games} {item.games === 1 ? 'jogo' : 'jogos'} · {pct}% {losers ? 'de derrotas' : 'de vitórias'}
-                    {item.lambretasDadas ? ` · 🛵 deu ${item.lambretasDadas}` : ''}
-                    {item.lambretasLevadas ? ` · levou ${item.lambretasLevadas} lambreta${item.lambretasLevadas > 1 ? 's' : ''}` : ''}
+                    {item.games} {item.games === 1 ? "jogo" : "jogos"} · {pct}%{" "}
+                    {losers ? "de derrotas" : "de vitórias"}
+                    {item.lambretasDadas
+                      ? ` · 🛵 deu ${item.lambretasDadas}`
+                      : ""}
+                    {item.lambretasLevadas
+                      ? ` · levou ${item.lambretasLevadas} lambreta${item.lambretasLevadas > 1 ? "s" : ""}`
+                      : ""}
                   </Text>
                 </View>
-                <View style={{ alignItems: 'center', minWidth: 58 }}>
-                  <Text style={[styles.big, losers && { color: '#ff8a7a' }]}>{tab === 'games' ? item.games : losers ? item.losses : item.wins}</Text>
-                  <Text style={styles.sub}>{tab === 'games' ? 'jogos' : losers ? 'derrotas' : 'vitórias'}</Text>
+                <View style={{ alignItems: "center", minWidth: 58 }}>
+                  <Text style={[styles.big, losers && { color: "#ff8a7a" }]}>
+                    {tab === "games"
+                      ? item.games
+                      : losers
+                        ? item.losses
+                        : item.wins}
+                  </Text>
+                  <Text style={styles.sub}>
+                    {tab === "games"
+                      ? "jogos"
+                      : losers
+                        ? "derrotas"
+                        : "vitórias"}
+                  </Text>
                 </View>
               </View>
             );
@@ -114,24 +282,70 @@ export default function RankingScreen({ uid, onBack, loader = (k, m) => fetchRan
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#2b1838' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: '4%', paddingTop: 12, paddingBottom: 6, backgroundColor: 'rgba(10,12,40,0.55)' },
+  root: { flex: 1, backgroundColor: "#2b1838" },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: "4%",
+    paddingTop: 12,
+    paddingBottom: 6,
+    backgroundColor: "rgba(10,12,40,0.55)",
+  },
   back: { paddingVertical: 8, paddingRight: 16 },
-  backTxt: { color: '#cfc6e6', fontWeight: '800', fontSize: 16 },
-  title: { color: '#ffd84a', fontWeight: '900', fontSize: 22, marginRight: 16 },
-  modes: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 22, padding: 3 },
+  backTxt: { color: "#cfc6e6", fontWeight: "800", fontSize: 16 },
+  title: { color: "#ffd84a", fontWeight: "900", fontSize: 22, marginRight: 16 },
+  modes: {
+    flexDirection: "row",
+    backgroundColor: "rgba(255,255,255,0.1)",
+    borderRadius: 22,
+    padding: 3,
+  },
   mode: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
-  modeOn: { backgroundColor: '#ffd84a' },
-  modeTxt: { color: '#e6dff5', fontWeight: '900', fontSize: 15 },
-  tabs: { flexDirection: 'row', paddingHorizontal: '3%', paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(10,12,40,0.35)' },
-  tab: { flex: 1, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 12, borderRadius: 10, marginHorizontal: 4, backgroundColor: 'rgba(255,255,255,0.1)' },
-  tabOn: { backgroundColor: '#2f8fe6' },
-  tabTxt: { color: '#c9c2dc', fontWeight: '800', fontSize: 15 },
-  empty: { color: '#d9d2ea', textAlign: 'center', marginTop: 40, paddingHorizontal: 40, fontSize: 15 },
-  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 10, paddingVertical: 5, paddingHorizontal: 8, marginTop: 5 },
-  rowMine: { borderWidth: 2, borderColor: '#ffd84a' },
-  pos: { color: '#fff', fontWeight: '900', fontSize: 16, width: 36, textAlign: 'center' },
-  name: { color: '#fff', fontWeight: '900', fontSize: 14 },
-  sub: { color: '#b9b2cc', fontSize: 11, marginTop: 1 },
-  big: { color: '#7fe39a', fontWeight: '900', fontSize: 19 },
+  modeOn: { backgroundColor: "#ffd84a" },
+  modeTxt: { color: "#e6dff5", fontWeight: "900", fontSize: 15 },
+  tabs: {
+    flexDirection: "row",
+    paddingHorizontal: "3%",
+    paddingTop: 8,
+    paddingBottom: 10,
+    backgroundColor: "rgba(10,12,40,0.35)",
+  },
+  tab: {
+    flex: 1,
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 12,
+    borderRadius: 10,
+    marginHorizontal: 4,
+    backgroundColor: "rgba(255,255,255,0.1)",
+  },
+  tabOn: { backgroundColor: "#2f8fe6" },
+  tabTxt: { color: "#c9c2dc", fontWeight: "800", fontSize: 15 },
+  empty: {
+    color: "#d9d2ea",
+    textAlign: "center",
+    marginTop: 40,
+    paddingHorizontal: 40,
+    fontSize: 15,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.07)",
+    borderRadius: 10,
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    marginTop: 5,
+  },
+  rowMine: { borderWidth: 2, borderColor: "#ffd84a" },
+  pos: {
+    color: "#fff",
+    fontWeight: "900",
+    fontSize: 16,
+    width: 36,
+    textAlign: "center",
+  },
+  name: { color: "#fff", fontWeight: "900", fontSize: 14 },
+  sub: { color: "#b9b2cc", fontSize: 11, marginTop: 1 },
+  big: { color: "#7fe39a", fontWeight: "900", fontSize: 19 },
 });

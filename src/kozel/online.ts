@@ -375,7 +375,41 @@ export interface RankRow {
 }
 
 export type RankKind = 'pairs' | 'winners' | 'losers' | 'games';
-export type RankMode = 'online' | 'bots';
+export type RankMode = 'online' | 'bots' | 'curso';
+
+// kozelCourse/{uid}: quem concluiu o Curso Dominó (data da 1ª vez e quantas vezes fez)
+const COURSE = 'kozelCourse';
+export async function recordCourseDone(uid: string, p: { name: string; avatar: string; photo?: string }): Promise<void> {
+  const ref = doc(db, COURSE, uid);
+  const prev = await getDoc(ref).catch(() => null);
+  await setDoc(
+    ref,
+    {
+      name: p.name,
+      avatar: p.avatar ?? '',
+      photo: p.photo ?? '',
+      times: increment(1),
+      lastAt: Date.now(),
+      ...(prev?.exists() ? {} : { doneAt: Date.now() }),
+    },
+    { merge: true },
+  );
+}
+export interface CourseRow {
+  id: string;
+  name: string;
+  avatar: string;
+  photo: string;
+  doneAt: number;
+  times: number;
+}
+export async function fetchCourseDone(max = 100): Promise<CourseRow[]> {
+  const snap = await getDocs(query(collection(db, COURSE), orderBy('doneAt', 'asc'), limit(max)));
+  return snap.docs.map((d) => {
+    const x = d.data() as any;
+    return { id: d.id, name: x.name ?? '?', avatar: x.avatar ?? '', photo: x.photo ?? '', doneAt: x.doneAt ?? 0, times: x.times ?? 1 };
+  });
+}
 
 // kozelBotPlayers/{uid}: ranking separado só de partidas CONTRA BOTS (cada aparelho grava o seu)
 const BOT_PLAYERS = 'kozelBotPlayers';

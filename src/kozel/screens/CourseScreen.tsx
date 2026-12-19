@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import GameScreen from './GameScreen';
 import { Action, applyAction, GameState } from '../engine';
-import { Room } from '../online';
+import { recordCourseDone, Room } from '../online';
 import { afterMove, beforeMove, coachBotAction, COURSE_PLAYERS, FISH_INTRO, fishGame, INTRO, introGame, Lesson, mustPassNow, OUTRO, roundOver } from '../course';
 
 type Step = Lesson & { next?: () => void; wait?: boolean; finish?: boolean };
@@ -26,7 +26,7 @@ function roomOf(game: GameState): Room {
   } as Room;
 }
 
-export default function CourseScreen({ name, avatar, photo = '', onExit }: { name: string; avatar: string; photo?: string; onExit: () => void }) {
+export default function CourseScreen({ name, avatar, photo = '', uid = null, onExit }: { name: string; avatar: string; photo?: string; uid?: string | null; onExit: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
   const players = useRef(COURSE_PLAYERS(name || 'Você', avatar, photo)).current;
   const [room, setRoom] = useState<Room>(() => roomOf(introGame(players)));
@@ -86,7 +86,7 @@ export default function CourseScreen({ name, avatar, photo = '', onExit }: { nam
     const after = game.current;
     if (after.phase === 'playing' && after.turn === 0 && !mustPassNow(after)) {
       const b = beforeMove(after, tipNo.current++);
-      setQueue([{ title: `${expl.title} · sua vez! 👇`, text: `${expl.text}\n\n${b.text}`, wait: true }]);
+      setQueue([{ title: `${expl.title} · sua vez! 👇`, text: `${expl.text.replace(/ Agora (as|as duas) pontas[^.]*\./, '')}\n\n${b.text}`, wait: true }]);
     } else setQueue([expl]);
   }, [queue.length]);
 
@@ -95,7 +95,11 @@ export default function CourseScreen({ name, avatar, photo = '', onExit }: { nam
   function next() {
     if (!step) return;
     setWrong(null);
-    if (step.finish) return onExit();
+    if (step.finish) {
+      // entra na lista "🎓 Curso" do ranking
+      if (uid) recordCourseDone(uid, { name: name || 'Você', avatar, photo }).catch(() => {});
+      return onExit();
+    }
     const rest = queue.slice(1);
     if (step.next) {
       setQueue(rest);
@@ -133,7 +137,7 @@ export default function CourseScreen({ name, avatar, photo = '', onExit }: { nam
         onExit={onExit}
       />
       {step && (
-        <View style={[styles.card, { right: W * 0.012, top: small ? H * 0.04 : H * 0.1, width: cardW, maxHeight: mini ? undefined : small ? H * 0.66 : H * 0.58 }]}>
+        <View style={[styles.card, (stage.current === 'play' || stage.current === 'fish') && styles.cardGlass, { right: W * 0.012, top: small ? H * 0.04 : H * 0.1, width: cardW, maxHeight: mini ? undefined : small ? H * 0.66 : H * 0.58 }]}>
           <Pressable onPress={() => setMini((m) => !m)} hitSlop={8} style={styles.head}>
             <Text style={styles.title} numberOfLines={1}>
               🎓 {step.title}
@@ -179,10 +183,11 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 12,
   },
+  cardGlass: { backgroundColor: 'rgba(22,14,40,0.62)', borderColor: 'rgba(255,216,74,0.7)' },
   head: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   title: { flex: 1, color: '#ffd84a', fontWeight: '900', fontSize: 17 },
   toggle: { color: '#cfc6e6', fontWeight: '800', fontSize: 13, marginLeft: 8 },
-  text: { color: '#fff', fontSize: 15, lineHeight: 21 },
+  text: { color: '#fff', fontSize: 15, lineHeight: 21, textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 3 },
   wrong: { color: '#ff9a8a', fontWeight: '800', fontSize: 14, marginTop: 6 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   quit: { paddingVertical: 6 },
