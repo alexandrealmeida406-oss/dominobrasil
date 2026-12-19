@@ -400,9 +400,13 @@ export function autoAction(s: GameState): Action {
 }
 
 // ---------- bots ----------
-export const BOT_NAMES = ['Lula', 'Bolsonaro', 'Tarcísio', 'Boulos', 'Renan'];
-// bots sempre com avatar masculino (ids dos avatares de homem em components/avatars)
+export const BOT_NAMES = [
+  'Lula', 'Flávio Bolsonaro', 'Jair Bolsonaro', 'Tarcísio', 'Boulos', 'Renan Santos', 'Alckmin', 'Fernando Haddad', 'Dilma Rousseff',
+];
+// avatares genéricos (sem foto): homens com avatar masculino, a Dilma com feminino
 export const BOT_AVATARS = ['a1', 'a3', 'a5', 'a7', 'a9', 'a11'];
+const BOT_AVATARS_F = ['a6', 'a12'];
+const FEMALE_BOTS = ['Dilma Rousseff'];
 
 /** Sorteia n bots com nomes e avatares diferentes (evita repetir o avatar do jogador). */
 export function pickBots(n: number, avoidAvatars: string[] = [], rng: () => number = Math.random): { name: string; avatar: string }[] {
@@ -410,7 +414,13 @@ export function pickBots(n: number, avoidAvatars: string[] = [], rng: () => numb
   const names = shuffle(BOT_NAMES);
   const avs = shuffle(BOT_AVATARS.filter((a) => !avoidAvatars.includes(a)));
   const pool = avs.length >= n ? avs : shuffle(BOT_AVATARS);
-  return Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], avatar: pool[i % pool.length] }));
+  const fem = shuffle(BOT_AVATARS_F.filter((a) => !avoidAvatars.includes(a)));
+  let m = 0;
+  return Array.from({ length: n }, (_, i) => {
+    const name = names[i % names.length];
+    const avatar = FEMALE_BOTS.includes(name) ? fem[0] ?? BOT_AVATARS_F[0] : pool[m++ % pool.length];
+    return { name, avatar };
+  });
 }
 export const isBot = (uid: string) => uid.startsWith('bot_');
 

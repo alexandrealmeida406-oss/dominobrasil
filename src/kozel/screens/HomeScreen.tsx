@@ -225,9 +225,9 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
       {/* barra inferior */}
       <View style={[styles.bottom, { height: H * 0.27 }]}>
         {onClub && (
-          <Pressable onPress={onClub} hitSlop={8} style={[styles.clubBig, narrow && { paddingHorizontal: 10, paddingVertical: 8 }]}>
-            <Text style={[styles.clubBigIcon, narrow && { fontSize: 22 }]}>📖</Text>
-            <Text style={[styles.clubBigTxt, narrow && { fontSize: 12 }]}>{'História do\nClube do Dominó'}</Text>
+          <Pressable onPress={onClub} hitSlop={8} style={[styles.clubBig, narrow && { paddingHorizontal: 8, paddingVertical: 5 }]}>
+            <Text style={[styles.clubBigIcon, narrow && { fontSize: 17 }]}>📖</Text>
+            <Text style={[styles.clubBigTxt, narrow && { fontSize: 11, lineHeight: 13 }]}>{'História do\nClube do Dominó'}</Text>
           </Pressable>
         )}
         <View style={{ alignItems: 'center' }}>
@@ -319,9 +319,9 @@ const styles = StyleSheet.create({
   editDot: { position: 'absolute', right: -4, bottom: -2, backgroundColor: '#fff', borderRadius: 10, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   fieldLbl: { color: '#cfc6e6', fontSize: 11, marginBottom: 2 },
   input: { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, minWidth: 130, width: 140, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  clubBig: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#8a3fd1', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 4, borderBottomColor: '#5c2690' },
-  clubBigIcon: { fontSize: 28, marginRight: 8 },
-  clubBigTxt: { color: '#fff', fontWeight: '900', fontSize: 15, lineHeight: 18 },
+  clubBig: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#8a3fd1', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, borderBottomWidth: 3, borderBottomColor: '#5c2690' },
+  clubBigIcon: { fontSize: 20, marginRight: 6 },
+  clubBigTxt: { color: '#fff', fontWeight: '800', fontSize: 13, lineHeight: 15 },
   clubBtn: { backgroundColor: '#8a3fd1', borderBottomColor: '#5c2690', marginRight: 8 },
   rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
   aviso: { position: 'absolute', left: 14, backgroundColor: 'rgba(20,16,36,0.85)', borderRadius: 12, borderWidth: 2, borderColor: '#ffd84a', paddingHorizontal: 12, paddingVertical: 8, zIndex: 6 },

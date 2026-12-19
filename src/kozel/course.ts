@@ -16,7 +16,7 @@ export const COURSE_PLAYERS = (name: string, avatar: string, photo = ''): Player
   { uid: 'me', name, avatar, photo },
   { uid: 'bot_1', name: 'Boulos', avatar: 'a3' },
   { uid: 'bot_2', name: 'Lula', avatar: 'a1' }, // parceiro, sentado na sua frente
-  { uid: 'bot_3', name: 'Renan', avatar: 'a7' },
+  { uid: 'bot_3', name: 'Renan Santos', avatar: 'a7' },
 ];
 
 function base(players: Player[]): GameState {
@@ -211,7 +211,7 @@ export const INTRO: Lesson[] = [
   },
   {
     title: 'As duplas (2X2)',
-    text: 'São 4 jogadores em 2 duplas. Seu parceiro é o Lula, sentado na sua FRENTE. Boulos e Renan, dos lados, são a dupla adversária. A vez gira no sentido horário.',
+    text: 'São 4 jogadores em 2 duplas. Seu parceiro é o Lula, sentado na sua FRENTE. Boulos e Renan Santos, dos lados, são a dupla adversária. A vez gira no sentido horário.',
   },
   {
     title: 'A distribuição',
