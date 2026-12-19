@@ -37,6 +37,7 @@ import HomeScreen from './src/kozel/screens/HomeScreen';
 import LobbyScreen from './src/kozel/screens/LobbyScreen';
 import GameScreen from './src/kozel/screens/GameScreen';
 import LocalGame from './src/kozel/screens/LocalGame';
+import CourseScreen from './src/kozel/screens/CourseScreen';
 import RankingScreen from './src/kozel/screens/RankingScreen';
 import AdminScreen from './src/kozel/screens/AdminScreen';
 import { loadActiveRoom, loadLoginChoice, loadProfile, LoginChoice, Profile, saveActiveRoom, saveLoginChoice, saveProfile } from './src/kozel/storage';
@@ -66,6 +67,7 @@ export default function App() {
   const [code, setCode] = useState<string | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
   const [local, setLocal] = useState<RoomOptions | null>(null); // partida contra bots
+  const [course, setCourse] = useState<{ name: string; avatar: string; photo?: string } | null>(null); // Curso Dominó
   const [ranking, setRanking] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -360,6 +362,7 @@ export default function App() {
         <ExitApp />
       </>
     );
+  if (course) return <CourseScreen name={course.name} avatar={course.avatar} photo={course.photo} onExit={() => setCourse(null)} />;
   if (local) return <LocalGame name={name || 'Você'} avatar={avatar} photo={photo} opt={local} uid={uid} onExit={() => setLocal(null)} />;
 
   const needLogin = profileLoaded && choice !== undefined && gateNeeded && uid;
@@ -434,6 +437,7 @@ export default function App() {
               saveLoginChoice(null);
             })
           }
+          onCourse={(p) => setCourse({ name: p.name.trim() || 'Você', avatar: p.avatar, photo: p.photo })}
           onBots={(p, opt) => {
             remember(p);
             setLocal(opt);

@@ -24,13 +24,14 @@ interface Props {
   onRematch: () => void;
   onExit: () => void;
   nowOverride?: number; // só para prévias/testes
+  course?: boolean; // Curso Dominó: sem relógio, nada acontece sozinho (o professor conduz)
 }
 
 const EMOJIS = ['👍', '😂', '😎', '😡', '😭', '🤔', '😱', '👏', '🙏', '🔥', '🎉', '❤️'];
 
 type Pt = { x: number; y: number };
 
-export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, onRematch, onExit, nowOverride }: Props) {
+export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, onRematch, onExit, nowOverride, course = false }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const texts = useTexts(); // frases e faixa da lambretinha (editáveis no Firebase)
   const g = room.game as GameState;
@@ -207,7 +208,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   const mustPass = myTurn && !canPlay(g, me) && g.boneyard.length === 0;
   const mustDraw = myTurn && !canPlay(g, me) && g.boneyard.length > 0;
   useEffect(() => {
-    if (!mustPass || nowOverride) return;
+    if (!mustPass || nowOverride || course) return;
     const id = setTimeout(() => act({ type: 'pass' }), 1400);
     return () => clearTimeout(id);
   }, [mustPass, g.moveNo]);
@@ -215,9 +216,9 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   // tempo esgotado → joga pelo ausente
   const fired = useRef(-1);
   const elapsed = (now - room.turnStartedAt) / 1000;
-  const remaining = Math.max(0, TURN_SECONDS - elapsed);
+  const remaining = course ? TURN_SECONDS : Math.max(0, TURN_SECONDS - elapsed);
   useEffect(() => {
-    if (g.phase === 'playing' && elapsed > TURN_SECONDS + 1.5 && fired.current !== g.moveNo && !nowOverride) {
+    if (g.phase === 'playing' && elapsed > TURN_SECONDS + 1.5 && fired.current !== g.moveNo && !nowOverride && !course) {
       fired.current = g.moveNo;
       onTimeout(g.moveNo);
     }
@@ -225,11 +226,11 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
 
   // fim de partida: revela (3,5 s) → cartões → próxima partida sozinha
   const sincePhase = (now - phaseSeenAt) / 1000;
-  const reveal = g.phase !== 'playing' && sincePhase < 4.5;
-  const cards = g.phase !== 'playing' && sincePhase >= 4.5;
+  const reveal = g.phase !== 'playing' && (course || sincePhase < 4.5); // no curso as pedras ficam à mostra pra explicar a contagem
+  const cards = g.phase !== 'playing' && !course && sincePhase >= 4.5;
   const nextFired = useRef(-1);
   useEffect(() => {
-    if (g.phase === 'roundEnd' && sincePhase > 9 && nextFired.current !== g.round && !nowOverride) {
+    if (g.phase === 'roundEnd' && sincePhase > 9 && nextFired.current !== g.round && !nowOverride && !course) {
       nextFired.current = g.round;
       act({ type: 'nextRound' });
     }
@@ -387,7 +388,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
             <View style={{ position: 'absolute', left: avatarSize * 0.72, top: 0 }}>
               <Plate team={teamOf(seat)} name={p.name} score={scoreOf(seat)} target={g.settings.target} width={W * 0.16} />
             </View>
-            <Avatar name={p.name} avatar={p.avatar} photo={p.photo} size={avatarSize} progress={turn ? remaining / TURN_SECONDS : null} seconds={turn ? Math.ceil(remaining) : null} />
+            <Avatar name={p.name} avatar={p.avatar} photo={p.photo} size={avatarSize} progress={turn && !course ? remaining / TURN_SECONDS : turn ? 1 : null} seconds={turn && !course ? Math.ceil(remaining) : null} />
             <View style={{ position: 'absolute', left: avatarSize * 0.78, top: avatarSize * 0.62 }}>
               <TileCount count={handOf(g, seat).length} size={avatarSize * 0.42} />
             </View>
@@ -398,7 +399,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
 
       {/* você */}
       <View style={{ position: 'absolute', left: W * 0.145 - avatarSize / 2, top: H * 0.67, zIndex: 10 }}>
-        <Avatar name={g.players[me].name} avatar={g.players[me].avatar} photo={g.players[me].photo} size={avatarSize} progress={myTurn ? remaining / TURN_SECONDS : null} seconds={myTurn ? Math.ceil(remaining) : null} />
+        <Avatar name={g.players[me].name} avatar={g.players[me].avatar} photo={g.players[me].photo} size={avatarSize} progress={myTurn && !course ? remaining / TURN_SECONDS : myTurn ? 1 : null} seconds={myTurn && !course ? Math.ceil(remaining) : null} />
         <View style={{ position: 'absolute', left: avatarSize * 0.7, top: -avatarSize * 0.55, zIndex: 20 }}>{bubbleFor(me)}</View>
       </View>
       <View style={{ position: 'absolute', left: W * 0.087, top: H * 0.835, zIndex: 10 }}>

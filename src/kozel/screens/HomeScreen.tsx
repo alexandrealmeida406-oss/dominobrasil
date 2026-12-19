@@ -21,6 +21,7 @@ interface Props {
   onCreate: (p: Profile, opt: RoomOptions) => void;
   onJoin: (p: Profile, code: string) => void;
   onBots: (p: Profile, opt: RoomOptions) => void;
+  onCourse?: (p: Profile) => void;
   onRanking: () => void;
   onAdmin?: () => void; // só aparece para a conta do administrador
   google: { name: string; email: string } | null;
@@ -34,7 +35,7 @@ const MODES = [
   { key: '4', label: '4', capacity: 4 as const, teams: false },
 ];
 
-export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onRanking, onAdmin, google, onGoogle, onSignOut }: Props) {
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onAdmin, google, onGoogle, onSignOut }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
@@ -155,7 +156,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
 
       {/* cartão do modo */}
       <View style={{ alignItems: 'center', marginTop: H * 0.02 }}>
-        <View style={[styles.modeCard, { width: W * 0.24, minWidth: 190, height: H * 0.47 }]}>
+        <View style={[styles.modeCard, { width: W * 0.24, minWidth: 190, height: H * 0.47 + (onCourse ? H * 0.1 : 0) }]}>
           <View style={styles.art}>
             <View style={{ transform: [{ rotate: '-18deg' }], position: 'absolute', left: '14%', top: '16%' }}>
               <Tile a={6} b={6} size={H * 0.06} />
@@ -176,6 +177,11 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           <Pressable disabled={!okName || busy} onPress={() => onBots(profile(), opt)} style={[styles.play, styles.botBtn, (!okName || busy) && { opacity: 0.45 }]}>
             <Text style={[styles.playTxt, { color: '#fff' }]}>CONTRA BOTS</Text>
           </Pressable>
+          {onCourse && (
+            <Pressable disabled={busy} onPress={() => onCourse(profile())} style={[styles.play, styles.courseBtn, { marginTop: 6 }]}>
+              <Text style={[styles.playTxt, { color: '#2b1838' }]}>🎓 CURSO DOMINÓ</Text>
+            </Pressable>
+          )}
         </View>
       </View>
       {/* avisos acima da barra de baixo (antes ficavam escondidos atrás dela) */}
@@ -331,6 +337,7 @@ const styles = StyleSheet.create({
   ribbon: { width: '112%', backgroundColor: '#c0242e', paddingVertical: 6, alignItems: 'center', borderWidth: 2, borderColor: '#7a0f16', marginTop: -10, borderRadius: 4 },
   ribbonTxt: { color: '#fff', fontWeight: '900', fontSize: 17 },
   play: { width: '86%', backgroundColor: '#4dbb2a', borderRadius: 8, paddingVertical: 7, alignItems: 'center', marginVertical: 8, borderBottomWidth: 4, borderBottomColor: '#2d7d14' },
+  courseBtn: { backgroundColor: '#ffd84a', borderBottomColor: '#c9a21c' },
   botBtn: { backgroundColor: '#2f8fe6', borderBottomColor: '#1a5fa6', marginTop: 0 },
   playTxt: { color: '#123a06', fontWeight: '900', fontSize: 16 },
   hint: { color: '#f2d27a', fontSize: 12, fontWeight: '700' },
