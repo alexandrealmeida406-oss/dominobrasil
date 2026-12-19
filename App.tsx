@@ -8,6 +8,8 @@ import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
   getRoom,
+  closeExpiredRoom,
+  lobbyExpired,
   ADMIN_EMAIL,
   countGame,
   trackUser,
@@ -149,6 +151,11 @@ export default function App() {
       if (!c || code) return;
       const r = await getRoom(c).catch(() => null);
       const mine = !!r && r.playerUids?.includes(uid!) && !r.quit?.[uid!];
+      if (mine && r!.status === 'lobby' && lobbyExpired(r!)) {
+        closeExpiredRoom(c).catch(() => {}); // ficou 5 min sozinha enquanto estava fora
+        saveActiveRoom(null);
+        return;
+      }
       if (mine && r!.status === 'lobby') {
         setCode(c); // estava esperando a mesa encher (ex.: saiu pra mandar o convite): volta direto
         return;
@@ -449,7 +456,20 @@ export default function App() {
           }
         />
       ) : room.status === 'lobby' || !room.game ? (
-        <LobbyScreen room={room} uid={uid} error={error} onLeave={exit} onFillBots={() => run(() => fillWithBots(room.code, uid))} />
+        <LobbyScreen
+          room={room}
+          uid={uid}
+          error={error}
+          onLeave={exit}
+          onFillBots={() => run(() => fillWithBots(room.code, uid))}
+          onExpired={() => {
+            closeExpiredRoom(room.code).catch(() => {});
+            saveActiveRoom(null);
+            setCode(null);
+            setRoom(null);
+            setError('Mesa encerrada: ninguém entrou em 5 minutos.');
+          }}
+        />
       ) : (
         <GameScreen
           room={room}

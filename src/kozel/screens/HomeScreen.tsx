@@ -51,6 +51,24 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
   const touch =
     Platform.OS !== 'web' || (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
   const narrow = W < 780 || touch;
+
+  // iPhone: link do WhatsApp sempre abre no Safari (não no app da tela inicial). Avisa e copia o código.
+  const iosBrowser =
+    Platform.OS === 'web' &&
+    typeof navigator !== 'undefined' &&
+    /iPhone|iPad|iPod/.test(navigator.userAgent) &&
+    !(navigator as any).standalone &&
+    !(typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches);
+  const [iosTip, setIosTip] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const copyCode = async () => {
+    try {
+      await (navigator as any).clipboard.writeText(code.trim().toUpperCase());
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
   const { aviso } = useTexts(); // recado editável no Firebase (config/textos → aviso) // celular pequeno deitado: barra de cima compacta
   const m = MODES.find((x) => x.key === mode)!;
   const opt: RoomOptions = { capacity: m.capacity, teams: m.teams, target };
@@ -171,6 +189,32 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
 
+      {iosBrowser && iosTip && (
+        <View style={[styles.iosTip, { top: H * 0.17, left: W * 0.03, width: W * 0.3 }]}>
+          <Text style={styles.iosTipTitle}>📲 Você está no Safari</Text>
+          {code.trim().length === 5 ? (
+            <Text style={styles.iosTipTxt}>
+              Tem o app <Text style={{ fontWeight: '900' }}>Dominó Almeida</Text> na tela inicial? Copie o código{' '}
+              <Text style={{ color: '#ffd84a', fontWeight: '900' }}>{code.trim().toUpperCase()}</Text>, abra o app e cole em CÓDIGO.
+            </Text>
+          ) : (
+            <Text style={styles.iosTipTxt}>
+              Para jogar como app: toque em Compartilhar → <Text style={{ fontWeight: '900' }}>Adicionar à Tela de Início</Text>, e abra pelo ícone.
+            </Text>
+          )}
+          <View style={{ flexDirection: 'row', marginTop: 6 }}>
+            {code.trim().length === 5 && (
+              <Pressable onPress={copyCode} style={[styles.iosTipBtn, { backgroundColor: '#4dbb2a' }]}>
+                <Text style={styles.iosTipBtnTxt}>{copied ? '✓ COPIADO' : 'COPIAR CÓDIGO'}</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={() => setIosTip(false)} style={styles.iosTipBtn}>
+              <Text style={styles.iosTipBtnTxt}>JOGAR AQUI</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
       {/* barra inferior */}
       <View style={[styles.bottom, { height: H * 0.27 }]}>
         <View style={{ alignItems: 'center' }}>
@@ -266,6 +310,11 @@ const styles = StyleSheet.create({
   aviso: { position: 'absolute', left: 14, backgroundColor: 'rgba(20,16,36,0.85)', borderRadius: 12, borderWidth: 2, borderColor: '#ffd84a', paddingHorizontal: 12, paddingVertical: 8, zIndex: 6 },
   avisoTxt: { color: '#fff', fontWeight: '800', fontSize: 14 },
   adminBtn: { backgroundColor: '#6a3fd0', marginRight: 8 },
+  iosTip: { position: 'absolute', backgroundColor: 'rgba(20,16,36,0.94)', borderRadius: 12, borderWidth: 2, borderColor: '#2f8fe6', padding: 10, zIndex: 20 },
+  iosTipTitle: { color: '#fff', fontWeight: '900', fontSize: 14, marginBottom: 3 },
+  iosTipTxt: { color: '#e9e2fb', fontSize: 12, lineHeight: 16 },
+  iosTipBtn: { backgroundColor: '#5a5560', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, marginRight: 6 },
+  iosTipBtnTxt: { color: '#fff', fontWeight: '900', fontSize: 11 },
   inputNarrow: { width: 104, minWidth: 96, fontSize: 14, paddingHorizontal: 7 },
   rankTxt: { color: '#3a2400', fontWeight: '900', fontSize: 15 },
   googleBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },

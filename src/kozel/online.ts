@@ -35,6 +35,36 @@ export interface Room {
   quit?: Record<string, boolean>; // quem desistiu pelo botão Sair
   notice?: { text: string; at: number } | null; // aviso para a mesa inteira
   rematchVotes?: Record<string, 'yes' | 'no'>; // votação da revanche no fim do raio
+  aloneSince?: number | null; // mesa esperando com 1 pessoa só desde quando (fecha em 5 min)
+}
+
+// Mesa esperando com uma pessoa só: fecha sozinha em 5 minutos se ninguém entrar.
+// Com 2 ou mais pessoas, espera o tempo que for pelos outros.
+export const LOBBY_ALONE_MS = 5 * 60_000;
+
+export function humansIn(room: Room): number {
+  return room.players.filter((p) => !isBot(p.uid)).length;
+}
+
+/** Quanto falta (ms) para a mesa fechar sozinha; null = não vai fechar (tem gente ou já começou). */
+export function lobbyClosesIn(room: Room, now = Date.now()): number | null {
+  if (room.status !== 'lobby' || humansIn(room) > 1) return null;
+  const since = room.aloneSince ?? room.createdAt;
+  return Math.max(0, since + LOBBY_ALONE_MS - now);
+}
+
+export function lobbyExpired(room: Room, now = Date.now()): boolean {
+  return lobbyClosesIn(room, now) === 0;
+}
+
+/** Encerra a mesa que ficou 5 minutos sem ninguém (sem começar). */
+export async function closeExpiredRoom(code: string): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(code));
+    if (!snap.exists()) return;
+    const room = snap.data() as Room;
+    if (lobbyExpired(room)) tx.delete(roomRef(code));
+  });
 }
 
 // ---------- presença na partida ----------
@@ -125,6 +155,7 @@ export async function createRoom(me: Player, opt: RoomOptions, isPublic = true):
       public: isPublic,
       matchKey: matchKeyOf(opt),
       heartbeatAt: Date.now(),
+      aloneSince: Date.now(),
     };
     await setDoc(roomRef(code), room);
     return code;
@@ -135,10 +166,16 @@ export async function createRoom(me: Player, opt: RoomOptions, isPublic = true):
 /** Entra na mesa. Se ela encher, a partida começa na mesma transação. */
 export async function joinRoom(code: string, me: Player): Promise<void> {
   const uid = me.uid;
+  let expired = false;
   await runTransaction(db, async (tx) => {
+    expired = false;
     const snap = await tx.get(roomRef(code));
-    if (!snap.exists()) throw new Error('Mesa não encontrada.');
+    if (!snap.exists()) throw new Error('Mesa não encontrada (pode ter sido encerrada).');
     const room = snap.data() as Room;
+    if (lobbyExpired(room)) {
+      expired = true; // só avisa (quem apaga é o aparelho de quem criou — os outros não têm permissão)
+      return;
+    }
     if (room.players.some((p) => p.uid === uid)) return;
     // Voltando para a própria cadeira de outro aparelho/navegador (visitante ganha outro "crachá"):
     // mesmo apelido + cadeira ausente (ou mesa ainda esperando) → pega a cadeira de volta, com as pedras.
@@ -170,6 +207,7 @@ export async function joinRoom(code: string, me: Player): Promise<void> {
     tx.update(roomRef(code), {
       players,
       playerUids: players.map((p) => p.uid),
+      aloneSince: null, // entrou mais alguém: a mesa espera sem prazo
       ...(full
         ? {
             status: 'playing',
@@ -180,6 +218,7 @@ export async function joinRoom(code: string, me: Player): Promise<void> {
         : {}),
     });
   });
+  if (expired) throw new Error('Essa mesa foi encerrada: ficou 5 minutos sem ninguém entrar.');
 }
 
 // ---------- busca de partida (prioridade para gente de verdade) ----------
@@ -192,7 +231,7 @@ async function openRooms(opt: RoomOptions, exceptUid: string): Promise<Room[]> {
   const now = Date.now();
   return snap.docs
     .map((d) => d.data() as Room)
-    .filter((r) => now - (r.heartbeatAt ?? r.createdAt) < STALE_MS && r.players.length < r.capacity && !r.playerUids.includes(exceptUid))
+    .filter((r) => now - (r.heartbeatAt ?? r.createdAt) < STALE_MS && r.players.length < r.capacity && !r.playerUids.includes(exceptUid) && !lobbyExpired(r, now))
     .sort((a, b) => b.players.length - a.players.length || a.createdAt - b.createdAt);
 }
 
@@ -253,7 +292,13 @@ export async function leaveRoom(code: string, uid: string): Promise<void> {
       return;
     }
     const hostUid = room.hostUid === uid ? players[0].uid : room.hostUid;
-    tx.update(roomRef(code), { players, playerUids: players.map((p) => p.uid), hostUid });
+    const alone = players.filter((p) => !isBot(p.uid)).length <= 1;
+    tx.update(roomRef(code), {
+      players,
+      playerUids: players.map((p) => p.uid),
+      hostUid,
+      aloneSince: alone ? Date.now() : null, // sobrou 1 pessoa: 5 minutos começam de novo
+    });
   });
 }
 
