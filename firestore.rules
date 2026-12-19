@@ -14,7 +14,8 @@ service cloud.firestore {
                     || (request.auth != null && request.auth.uid in request.resource.data.playerUids
                         && request.resource.data.playerUids.size() == resource.data.playerUids.size());
       allow delete: if request.auth != null
-                    && request.auth.uid in resource.data.playerUids;
+                    && (request.auth.uid in resource.data.playerUids
+                        || resource.data.playerUids.size() == 0); // mesa vazia vencida
     }
 
     // Ranking: qualquer jogador logado lê; cada jogo online que termina soma os resultados.

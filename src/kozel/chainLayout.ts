@@ -126,7 +126,7 @@ function tryLayout(chain: Placed[], leftCount: number, W: number, H: number, S: 
 
 /** Calcula o layout; diminui as peças só se a corrente não couber. */
 export function layoutChain(chain: Placed[], leftCount: number, W: number, H: number, forceSize?: number): ChainLayout {
-  let S = forceSize ?? Math.min(H * 0.14, W * 0.055); // começa ~20% maior; diminui sozinho se a fila não couber
+  let S = forceSize ?? Math.min(H * 0.152, W * 0.06); // começa ~20% maior; diminui sozinho se a fila não couber
   for (let k = 0; k < 30; k++) {
     const rects = tryLayout(chain, leftCount, W, H, S);
     if (rects) return { size: S, rects };

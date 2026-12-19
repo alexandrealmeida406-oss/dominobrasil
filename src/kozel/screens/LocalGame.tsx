@@ -2,7 +2,7 @@
 // mas o estado fica só no celular. Os bots jogam sozinhos com um pequeno atraso.
 import React, { useEffect, useRef, useState } from 'react';
 import GameScreen from './GameScreen';
-import { Action, applyAction, autoAction, botAction, botRedealChoice, BOT_NAMES, createGame, isBot } from '../engine';
+import { Action, applyAction, autoAction, botAction, botRedealChoice, createGame, isBot, pickBots } from '../engine';
 import { Room, RoomOptions } from '../online';
 import { AVATARS } from '../components/avatars';
 import { getTexts } from '../texts';
@@ -10,8 +10,8 @@ import { getTexts } from '../texts';
 
 function newRoom(name: string, avatar: string, opt: RoomOptions, photo = ''): Room {
   // avatares dos bots: sorteados entre os que não são o seu
-  const pool = AVATARS.map((a) => a.id).filter((id) => id !== avatar).sort(() => Math.random() - 0.5);
-  const players = [{ uid: 'me', name, avatar, photo }, ...Array.from({ length: opt.capacity - 1 }, (_, i) => ({ uid: `bot_${i}`, name: BOT_NAMES[i], avatar: pool[i] }))];
+  const bots = pickBots(opt.capacity - 1, [avatar]); // nomes de políticos, sempre avatar masculino
+  const players = [{ uid: 'me', name, avatar, photo }, ...bots.map((b, i) => ({ uid: `bot_${i}`, name: b.name, avatar: b.avatar }))];
   return {
     code: 'BOTS',
     hostUid: 'me',

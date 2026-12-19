@@ -400,7 +400,18 @@ export function autoAction(s: GameState): Action {
 }
 
 // ---------- bots ----------
-export const BOT_NAMES = ['Lula', 'Bolsonaro', 'Tarcísio'];
+export const BOT_NAMES = ['Lula', 'Bolsonaro', 'Tarcísio', 'Boulos', 'Renan'];
+// bots sempre com avatar masculino (ids dos avatares de homem em components/avatars)
+export const BOT_AVATARS = ['a1', 'a3', 'a5', 'a7', 'a9', 'a11'];
+
+/** Sorteia n bots com nomes e avatares diferentes (evita repetir o avatar do jogador). */
+export function pickBots(n: number, avoidAvatars: string[] = [], rng: () => number = Math.random): { name: string; avatar: string }[] {
+  const shuffle = <T,>(a: T[]) => a.map((v) => [rng(), v] as [number, T]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  const names = shuffle(BOT_NAMES);
+  const avs = shuffle(BOT_AVATARS.filter((a) => !avoidAvatars.includes(a)));
+  const pool = avs.length >= n ? avs : shuffle(BOT_AVATARS);
+  return Array.from({ length: n }, (_, i) => ({ name: names[i % names.length], avatar: pool[i % pool.length] }));
+}
 export const isBot = (uid: string) => uid.startsWith('bot_');
 
 /** Bot com 5+ dobres: quase sempre volta a mão (dobre é difícil de encaixar). */

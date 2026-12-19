@@ -4,7 +4,7 @@
 // Cada jogada passa por uma transação validada pelo motor (engine.ts).
 import { collection, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, setDoc, Transaction, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
-import { Action, applyAction, autoAction, BOT_NAMES, createGame, GameState, isBot, Player } from './engine';
+import { Action, applyAction, autoAction, createGame, GameState, isBot, pickBots, Player } from './engine';
 import { randomAvatarId } from './components/avatars';
 
 export const TURN_SECONDS = 25;
@@ -35,22 +35,23 @@ export interface Room {
   quit?: Record<string, boolean>; // quem desistiu pelo botão Sair
   notice?: { text: string; at: number } | null; // aviso para a mesa inteira
   rematchVotes?: Record<string, 'yes' | 'no'>; // votação da revanche no fim do raio
-  aloneSince?: number | null; // mesa esperando com 1 pessoa só desde quando (fecha em 5 min)
+  aloneSince?: number | null; // (antigo, não usado)
+  emptySince?: number | null; // mesa esperando que ficou SEM NINGUÉM desde quando
 }
 
-// Mesa esperando com uma pessoa só: fecha sozinha em 5 minutos se ninguém entrar.
-// Com 2 ou mais pessoas, espera o tempo que for pelos outros.
-export const LOBBY_ALONE_MS = 5 * 60_000;
+// Mesa esperando que ficou sem ninguém (ex.: quem criou saiu): continua aberta por 5 minutos,
+// para quem chegar pelo link do convite ainda conseguir entrar. Com alguém dentro, espera sem prazo.
+export const LOBBY_EMPTY_MS = 5 * 60_000;
 
 export function humansIn(room: Room): number {
   return room.players.filter((p) => !isBot(p.uid)).length;
 }
 
-/** Quanto falta (ms) para a mesa fechar sozinha; null = não vai fechar (tem gente ou já começou). */
+/** Quanto falta (ms) para a mesa vazia fechar; null = não vai fechar (tem gente ou já começou). */
 export function lobbyClosesIn(room: Room, now = Date.now()): number | null {
-  if (room.status !== 'lobby' || humansIn(room) > 1) return null;
-  const since = room.aloneSince ?? room.createdAt;
-  return Math.max(0, since + LOBBY_ALONE_MS - now);
+  if (room.status !== 'lobby' || humansIn(room) > 0) return null;
+  const since = room.emptySince ?? now;
+  return Math.max(0, since + LOBBY_EMPTY_MS - now);
 }
 
 export function lobbyExpired(room: Room, now = Date.now()): boolean {
@@ -155,7 +156,6 @@ export async function createRoom(me: Player, opt: RoomOptions, isPublic = true):
       public: isPublic,
       matchKey: matchKeyOf(opt),
       heartbeatAt: Date.now(),
-      aloneSince: Date.now(),
     };
     await setDoc(roomRef(code), room);
     return code;
@@ -173,7 +173,8 @@ export async function joinRoom(code: string, me: Player): Promise<void> {
     if (!snap.exists()) throw new Error('Mesa não encontrada (pode ter sido encerrada).');
     const room = snap.data() as Room;
     if (lobbyExpired(room)) {
-      expired = true; // só avisa (quem apaga é o aparelho de quem criou — os outros não têm permissão)
+      tx.delete(roomRef(code)); // mesa vazia há mais de 5 min: apaga e avisa
+      expired = true;
       return;
     }
     if (room.players.some((p) => p.uid === uid)) return;
@@ -201,13 +202,15 @@ export async function joinRoom(code: string, me: Player): Promise<void> {
     if (room.status !== 'lobby') throw new Error('Essa partida já começou. Para voltar à sua cadeira, use o mesmo apelido.');
     if (room.players.length >= room.capacity) throw new Error('Mesa cheia.');
     let players = [...room.players, cleanPlayer(me)];
+    const wasEmpty = room.players.length === 0;
     const full = players.length === room.capacity;
     // mesa cheia: sorteia os lugares (no 2X2, as duplas) e começa
     if (full && room.teams) players = drawSeats(players);
     tx.update(roomRef(code), {
       players,
       playerUids: players.map((p) => p.uid),
-      aloneSince: null, // entrou mais alguém: a mesa espera sem prazo
+      emptySince: null, // tem gente: a mesa espera sem prazo
+      ...(wasEmpty ? { hostUid: uid } : {}), // mesa tinha ficado vazia: quem chegou vira o dono
       ...(full
         ? {
             status: 'playing',
@@ -218,7 +221,7 @@ export async function joinRoom(code: string, me: Player): Promise<void> {
         : {}),
     });
   });
-  if (expired) throw new Error('Essa mesa foi encerrada: ficou 5 minutos sem ninguém entrar.');
+  if (expired) throw new Error('Essa mesa foi encerrada: ficou mais de 5 minutos vazia.');
 }
 
 // ---------- busca de partida (prioridade para gente de verdade) ----------
@@ -288,17 +291,12 @@ export async function leaveRoom(code: string, uid: string): Promise<void> {
     if (room.status !== 'lobby') return; // no meio da partida a cadeira fica (cronômetro joga por ele)
     const players = room.players.filter((p) => p.uid !== uid);
     if (players.length === 0) {
-      tx.delete(roomRef(code));
+      // ficou vazia: continua aberta 5 minutos para quem chegar pelo convite
+      tx.update(roomRef(code), { players: [], playerUids: [], emptySince: Date.now() });
       return;
     }
     const hostUid = room.hostUid === uid ? players[0].uid : room.hostUid;
-    const alone = players.filter((p) => !isBot(p.uid)).length <= 1;
-    tx.update(roomRef(code), {
-      players,
-      playerUids: players.map((p) => p.uid),
-      hostUid,
-      aloneSince: alone ? Date.now() : null, // sobrou 1 pessoa: 5 minutos começam de novo
-    });
+    tx.update(roomRef(code), { players, playerUids: players.map((p) => p.uid), hostUid });
   });
 }
 
@@ -447,11 +445,8 @@ export async function fillWithBots(code: string, uid: string): Promise<void> {
     if (room.hostUid !== uid) throw new Error('Só o dono da mesa pode chamar bots.');
     if (room.status !== 'lobby') return;
     let players = [...room.players];
-    let k = 0;
-    while (players.length < room.capacity) {
-      players.push({ uid: `bot_${k}_${Date.now()}`, name: BOT_NAMES[k % BOT_NAMES.length], avatar: randomAvatarId(Date.now() / 7 + k * 5) });
-      k++;
-    }
+    const bots = pickBots(room.capacity - players.length, players.map((p) => p.avatar ?? ''));
+    bots.forEach((b, k) => players.push({ uid: `bot_${k}_${Date.now()}`, name: b.name, avatar: b.avatar }));
     if (room.teams) players = drawSeats(players);
     tx.update(roomRef(code), {
       players,

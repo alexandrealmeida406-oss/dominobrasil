@@ -72,9 +72,9 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   const felt = { x: T.x + W * 0.032, y: T.y + H * 0.055, w: T.w - W * 0.064, h: T.h - H * 0.11 };
   const avatarSize = H * 0.15;
   // pedras da mão ~20% maiores (a galera achava pequeno): sobem um pouco e ocupam mais largura
-  const handHalf = Math.min(H * 0.112, (W * 0.58) / Math.max(7, myHand.length) / 1.12);
+  const handHalf = Math.min(H * 0.121, (W * 0.62) / Math.max(7, myHand.length) / 1.12);
   const slotW = handHalf + 2 + W * 0.01;
-  const handTop = H * 0.765;
+  const handTop = H * 0.75;
   const topSeats: number[] = n === 2 ? [(me + 1) % n] : Array.from({ length: n - 1 }, (_, i) => (me + 1 + i) % n);
   const topX = (i: number) => (n === 2 ? 0.405 : [0.125, 0.405, 0.685][i]) * W;
   const seatCenter = (seat: number): Pt => {
@@ -508,10 +508,11 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
       {/* fim de partida (1ª etapa): pedras reveladas + resultado */}
       {reveal && res && (
         <>
-          {[...topSeats.map((seat, i) => ({ seat, x: topX(i) + avatarSize * 0.9, y: H * 0.22 })), { seat: me, x: W * 0.5, y: H * 0.52 }].map(({ seat, x, y }) => {
+          {[...topSeats.map((seat, i) => ({ seat, x: topX(i) + avatarSize * 0.9, y: H * 0.22 })), { seat: me, x: W * 0.5, y: H * 0.585 }].map(({ seat, x, y }) => {
             const hand = res.hands[String(seat)] ?? [];
             const won = res.winnerSide !== null && sideOf(g, seat) === res.winnerSide;
-            const tSize = H * 0.05;
+            // pedras que sobraram, bem visíveis (sem encostar nas do vizinho quando tem muitas)
+            const tSize = Math.max(H * 0.045, Math.min(H * 0.08, (seat === me ? W * 0.6 : W * 0.26) / Math.max(1, hand.length) - 4));
             return (
               <View key={seat} style={{ position: 'absolute', left: x - Math.max(1, hand.length) * (tSize + 4) / 2 - 20, top: y, alignItems: 'center', minWidth: 80 }}>
                 <View style={{ flexDirection: 'row' }}>
@@ -529,7 +530,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
               </View>
             );
           })}
-          <View style={{ position: 'absolute', top: H * 0.4, left: 0, right: 0, alignItems: 'center', zIndex: 60 }}>
+          <View style={{ position: 'absolute', top: H * 0.47, left: 0, right: 0, alignItems: 'center', zIndex: 60 }}>
             <PopIn delay={300}>
               <View style={styles.resultBanner}>
                 <Text style={styles.resultTxt}>{resultText}</Text>

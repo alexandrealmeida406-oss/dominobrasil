@@ -1,10 +1,10 @@
 // Tela de espera "VS" — cadeiras vazias girando até a mesa encher. Sem cronômetro:
 // a mesa espera os amigos o tempo que for, e o dono aperta "Completar com bots" quando quiser.
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Avatar } from '../components/Seat';
 import Tile from '../components/Tile';
-import { lobbyClosesIn, Room } from '../online';
+import { Room } from '../online';
 
 interface Props {
   room: Room;
@@ -12,7 +12,7 @@ interface Props {
   error: string | null;
   onLeave: () => void;
   onFillBots: () => void;
-  onExpired: () => void; // ficou 5 minutos sozinho: a mesa é encerrada
+  onExpired?: () => void; // (sem uso: mesa com alguém dentro espera sem prazo)
 }
 
 const SITE = 'https://domino.bolaocopa.com';
@@ -30,24 +30,7 @@ async function inviteWhatsApp(code: string) {
 }
 
 export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onExpired }: Props) {
-  // mesa só com uma pessoa: fecha sozinha em 5 minutos (com mais gente, espera sem prazo)
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const closesIn = lobbyClosesIn(room, now);
-  const expiredFired = useRef(false);
-  useEffect(() => {
-    if (closesIn === 0 && !expiredFired.current) {
-      expiredFired.current = true;
-      onExpired();
-    }
-  }, [closesIn]);
-  const mmss = (ms: number) => {
-    const t = Math.ceil(ms / 1000);
-    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-  };
+
   const { width: W, height: H } = useWindowDimensions();
   const cap = room.capacity;
   const seats = Array.from({ length: cap }, (_, i) => room.players[i] ?? null);
@@ -109,11 +92,7 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onE
         {room.players.length}/{cap} jogadores · esperando a galera entrar…
         {teams ? ' · as duplas são sorteadas quando a mesa encher' : ''}
       </Text>
-      {closesIn !== null && (
-        <Text style={[styles.wait, { color: closesIn < 60_000 ? '#ff8a7a' : '#ffd84a', marginTop: 2 }]}>
-          ⏳ Se ninguém entrar, a mesa fecha em {mmss(closesIn)}
-        </Text>
-      )}
+
       <View style={{ flexDirection: 'row' }}>
         <Pressable onPress={onLeave} style={styles.cancel}>
           <Text style={styles.cancelTxt}>Cancelar</Text>
