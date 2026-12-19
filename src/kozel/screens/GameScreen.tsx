@@ -24,6 +24,7 @@ interface Props {
   onRematch: () => void;
   onExit: () => void;
   nowOverride?: number; // só para prévias/testes
+  handLocked?: boolean; // Curso: mão travada enquanto o professor explica
   course?: boolean; // Curso Dominó: sem relógio, nada acontece sozinho (o professor conduz)
 }
 
@@ -31,7 +32,7 @@ const EMOJIS = ['👍', '😂', '😎', '😡', '😭', '🤔', '😱', '👏', 
 
 type Pt = { x: number; y: number };
 
-export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, onRematch, onExit, nowOverride, course = false }: Props) {
+export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, onRematch, onExit, nowOverride, course = false, handLocked = false }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const texts = useTexts(); // frases e faixa da lambretinha (editáveis no Firebase)
   const g = room.game as GameState;
@@ -422,6 +423,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
                   b={hi(t)}
                   size={handHalf}
                   slotX={slot.x}
+                  locked={handLocked}
                   bright={ok}
                   selected={selected === t}
                   enter={enter}

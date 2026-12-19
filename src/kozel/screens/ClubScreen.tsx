@@ -107,6 +107,14 @@ export default function ClubScreen({ onBack }: { onBack: () => void }) {
           <Text style={[styles.p, { marginBottom: 0 }]}>
             <B>Gerson, você sempre terá um lugar reservado em nossa mesa. E pode deixar que a gente embaralha por aqui! ❤️</B>
           </Text>
+          <Text style={[styles.memName, { marginTop: 16 }]}>In memoriam: Marcão</Text>
+          <Text style={styles.p}>
+            O Marcão talvez nem tivesse paciência para o dominó online, mas na mesa de verdade era um excelente jogador, daqueles que todo mundo queria como
+            parceiro e ninguém queria como adversário.
+          </Text>
+          <Text style={[styles.p, { marginBottom: 0 }]}>
+            <B>Marcão, a sua cadeira na mesa continua guardada. ❤️</B>
+          </Text>
         </View>
 
         <Text style={styles.h}>🤝 Nosso código de conduta</Text>

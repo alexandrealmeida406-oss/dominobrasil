@@ -80,8 +80,14 @@ export default function CourseScreen({ name, avatar, photo = '', onExit }: { nam
       else setQueue([{ ...l, wait: true }]);
       return;
     }
-    // vez de um bot: joga agora e explica
-    setQueue([play(coachBotAction(g))]);
+    // vez de um bot: joga agora e explica. Se a próxima vez for sua, já junta o "sua vez"
+    // no mesmo cartão (sem precisar tocar Próximo antes de arrastar a pedra)
+    const expl = play(coachBotAction(g));
+    const after = game.current;
+    if (after.phase === 'playing' && after.turn === 0 && !mustPassNow(after)) {
+      const b = beforeMove(after, tipNo.current++);
+      setQueue([{ title: `${expl.title} · sua vez! 👇`, text: `${expl.text}\n\n${b.text}`, wait: true }]);
+    } else setQueue([expl]);
   }, [queue.length]);
 
   const step = queue[0];
@@ -99,8 +105,8 @@ export default function CourseScreen({ name, avatar, photo = '', onExit }: { nam
 
   async function onAction(a: Action) {
     const g = game.current;
-    if (!step?.wait || g.turn !== 0 || g.phase !== 'playing') return;
-    if (a.type !== 'play') return;
+    if (g.turn !== 0 || g.phase !== 'playing' || a.type !== 'play') return;
+    if (!step?.wait) return; // mão travada durante as explicações
     try {
       const expl = play(a);
       setWrong(null);
@@ -119,6 +125,7 @@ export default function CourseScreen({ name, avatar, photo = '', onExit }: { nam
         room={room}
         uid="me"
         course
+        handLocked={!step?.wait} // só mexe nas pedras quando é a sua vez
         onAction={onAction}
         onTimeout={() => {}}
         onBubble={() => {}}

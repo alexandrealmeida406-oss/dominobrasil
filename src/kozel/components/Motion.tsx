@@ -96,10 +96,12 @@ export function HandTile({
   onDragEnd,
   onDrop,
   slotX = 0,
+  locked = false,
 }: {
   a: number;
   b: number;
   size: number;
+  locked?: boolean; // curso: durante as explicações a mão fica parada
   slotX?: number; // posição da pedra na mão (muda ao reorganizar): a pedra desliza até o lugar novo
   bright: boolean;
   selected: boolean;
@@ -112,8 +114,8 @@ export function HandTile({
   const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const lift = useRef(new Animated.Value(0)).current;
   const enterT = useRef(new Animated.Value(enter ? 0 : 1)).current;
-  const props = useRef({ bright, onTap, onDragStart, onDragEnd, onDrop });
-  props.current = { bright, onTap, onDragStart, onDragEnd, onDrop };
+  const props = useRef({ bright, onTap, onDragStart, onDragEnd, onDrop, locked });
+  props.current = { bright, onTap, onDragStart, onDragEnd, onDrop, locked };
   const dragging = useRef(false);
 
   // reorganizar a mão: quando o lugar da pedra muda, ela desliza do lugar antigo até o novo
@@ -148,8 +150,8 @@ export function HandTile({
 
   const responder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
+      onStartShouldSetPanResponder: () => !props.current.locked,
+      onMoveShouldSetPanResponder: (_, g) => !props.current.locked && Math.abs(g.dx) + Math.abs(g.dy) > 4,
       onPanResponderGrant: () => {
         dragging.current = false;
       },
