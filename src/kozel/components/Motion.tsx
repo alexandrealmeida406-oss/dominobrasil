@@ -38,6 +38,30 @@ export function ChainTile({
     if (!from) return;
     Animated.timing(t, { toValue: 1, duration: 680, easing: Easing.bezier(0.25, 0.1, 0.25, 1), useNativeDriver: true }).start(() => haptic());
   }, []);
+  // quando a mesa se reorganiza (pedras encolhem / a fila vira), a pedra desliza e encolhe suave até o lugar novo
+  const moveX = useRef(new Animated.Value(0)).current;
+  const moveY = useRef(new Animated.Value(0)).current;
+  const grow = useRef(new Animated.Value(1)).current;
+  const prev = useRef({ left, top, size, horizontal });
+  useLayoutEffect(() => {
+    const p = prev.current;
+    prev.current = { left, top, size, horizontal };
+    if (p.left === left && p.top === top && p.size === size) return;
+    const w = (h: boolean, s: number) => (h ? 2 * s : s);
+    const hgt = (h: boolean, s: number) => (h ? s : 2 * s);
+    // centro antigo - centro novo
+    const dx = p.left + w(p.horizontal, p.size) / 2 - (left + w(horizontal, size) / 2);
+    const dy = p.top + hgt(p.horizontal, p.size) / 2 - (top + hgt(horizontal, size) / 2);
+    moveX.setValue(dx);
+    moveY.setValue(dy);
+    grow.setValue(size ? p.size / size : 1);
+    const cfg = { toValue: 0, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true };
+    Animated.parallel([
+      Animated.timing(moveX, cfg),
+      Animated.timing(moveY, cfg),
+      Animated.timing(grow, { ...cfg, toValue: 1 }),
+    ]).start();
+  }, [left, top, size, horizontal]);
   const startRot = from && from.vertical && horizontal ? '-90deg' : '0deg';
   return (
     <Animated.View
@@ -47,10 +71,10 @@ export function ChainTile({
         top,
         zIndex: from ? 30 : 1,
         transform: [
-          { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [from?.dx ?? 0, 0] }) },
-          { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [from?.dy ?? 0, 0] }) },
+          { translateX: Animated.add(moveX, t.interpolate({ inputRange: [0, 1], outputRange: [from?.dx ?? 0, 0] })) },
+          { translateY: Animated.add(moveY, t.interpolate({ inputRange: [0, 1], outputRange: [from?.dy ?? 0, 0] })) },
           { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [startRot, '0deg'] }) },
-          { scale: t.interpolate({ inputRange: [0, 0.5, 0.85, 1], outputRange: [1.12, 1.18, 1.03, 1] }) },
+          { scale: Animated.multiply(grow, t.interpolate({ inputRange: [0, 0.5, 0.85, 1], outputRange: [1.12, 1.18, 1.03, 1] })) },
         ],
       }}
     >

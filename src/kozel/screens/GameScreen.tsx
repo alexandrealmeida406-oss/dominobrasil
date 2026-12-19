@@ -86,7 +86,17 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   const tableCenter: Pt = { x: felt.x + felt.w / 2, y: felt.y + felt.h / 2 };
   const handSlot = (i: number, count: number): Pt => ({ x: W / 2 - (count * slotW) / 2 + i * slotW + slotW / 2, y: handTop + handHalf });
 
-  const L = useMemo(() => layoutChain(g.chain, g.leftCount, felt.w, felt.h), [g.chain, g.leftCount, felt.w, felt.h]);
+  // tamanho das pedras da mesa: só diminui quando a fila não cabe; na mesma mão nunca volta a crescer (evita "dança" das pedras)
+  const sizeMem = useRef<{ key: string; size: number } | null>(null);
+  const L = useMemo(() => {
+    const key = `${g.dealNo ?? g.round}-${felt.w | 0}x${felt.h | 0}`;
+    const fit = layoutChain(g.chain, g.leftCount, felt.w, felt.h); // maior tamanho que cabe agora
+    const prev = sizeMem.current?.key === key ? sizeMem.current.size : null;
+    const size = prev !== null ? Math.min(prev, fit.size) : fit.size; // nunca volta a crescer na mesma mão
+    sizeMem.current = { key, size };
+    const L2 = layoutChain(g.chain, g.leftCount, felt.w, felt.h, size);
+    return L2.rects.length === g.chain.length ? L2 : fit;
+  }, [g.chain, g.leftCount, felt.w, felt.h]);
   const ends = g.chain.length ? [g.chain[0].a, g.chain[g.chain.length - 1].b] : null;
   const rectScreen = (r: TileRect): Pt => ({ x: tableCenter.x + r.x + r.w / 2, y: tableCenter.y + r.y + r.h / 2 });
 
