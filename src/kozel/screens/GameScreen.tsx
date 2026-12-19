@@ -10,7 +10,7 @@ import { RaioBoard } from '../components/Raio';
 import { useTexts } from '../texts';
 import { showEndGameAd } from '../ads';
 import { layoutChain, TileRect } from '../chainLayout';
-import { Action, canPlay, doublesIn, fitSides, GameState, handOf, hi, lo, Placed, playableSides, Side, sideOf, Tile as TileT } from '../engine';
+import { Action, canPlay, doublesIn, fitSides, GameState, handOf, hi, isBot, lo, Placed, playableSides, Side, sideOf, Tile as TileT } from '../engine';
 import { Room, TURN_SECONDS } from '../online';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -64,9 +64,10 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   const T = { x: W * 0.085, y: H * 0.145, w: W * 0.83, h: H * 0.67 };
   const felt = { x: T.x + W * 0.032, y: T.y + H * 0.055, w: T.w - W * 0.064, h: T.h - H * 0.11 };
   const avatarSize = H * 0.15;
-  const handHalf = Math.min(H * 0.095, (W * 0.5) / Math.max(7, myHand.length) / 1.15);
+  // pedras da mão ~20% maiores (a galera achava pequeno): sobem um pouco e ocupam mais largura
+  const handHalf = Math.min(H * 0.112, (W * 0.58) / Math.max(7, myHand.length) / 1.12);
   const slotW = handHalf + 2 + W * 0.01;
-  const handTop = H * 0.79;
+  const handTop = H * 0.765;
   const topSeats: number[] = n === 2 ? [(me + 1) % n] : Array.from({ length: n - 1 }, (_, i) => (me + 1 + i) % n);
   const topX = (i: number) => (n === 2 ? 0.405 : [0.125, 0.405, 0.685][i]) * W;
   const seatCenter = (seat: number): Pt => {
@@ -566,13 +567,39 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
               <ActivityIndicator color="#ddd" style={{ marginTop: 6 }} />
             </View>
           ) : (
-            <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: H * 0.04 }}>
-              <Pressable style={[styles.bigBtn, { marginRight: 12 }]} onPress={() => showEndGameAd(onRematch)}>
-                <Text style={styles.bigBtnTxt}>REVANCHE</Text>
-              </Pressable>
-              <Pressable style={[styles.bigBtn, { backgroundColor: '#5a5560', borderBottomColor: '#3a3540' }]} onPress={() => showEndGameAd(onExit)}>
-                <Text style={styles.bigBtnTxt}>SAIR</Text>
-              </Pressable>
+            <View style={{ alignItems: 'center', marginTop: H * 0.025 }}>
+              {/* votação da revanche: todos os jogadores de verdade precisam aceitar */}
+              <View style={styles.votes}>
+                {g.players.map((p) => {
+                  const bot = isBot(p.uid);
+                  const v = bot ? 'yes' : room.rematchVotes?.[p.uid];
+                  return (
+                    <Text key={p.uid} style={[styles.voteTxt, v === 'no' && { color: '#ff8a7a' }, v === 'yes' && { color: '#8ff59a' }]}>
+                      {v === 'yes' ? '✅' : v === 'no' ? '❌' : '⏳'} {p.uid === g.players[me].uid ? 'Você' : p.name}
+                    </Text>
+                  );
+                })}
+              </View>
+              {(() => {
+                const myVote = room.rematchVotes?.[g.players[me].uid];
+                const someoneNo = g.players.some((p) => !isBot(p.uid) && room.rematchVotes?.[p.uid] === 'no');
+                return (
+                  <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 10 }}>
+                    {!someoneNo && (
+                      <Pressable
+                        disabled={myVote === 'yes'}
+                        style={[styles.bigBtn, { marginRight: 12 }, myVote === 'yes' && { opacity: 0.6 }]}
+                        onPress={() => showEndGameAd(onRematch)}
+                      >
+                        <Text style={styles.bigBtnTxt}>{myVote === 'yes' ? 'ESPERANDO OS OUTROS…' : 'REVANCHE'}</Text>
+                      </Pressable>
+                    )}
+                    <Pressable style={[styles.bigBtn, { backgroundColor: '#5a5560', borderBottomColor: '#3a3540' }]} onPress={() => showEndGameAd(onExit)}>
+                      <Text style={styles.bigBtnTxt}>SAIR</Text>
+                    </Pressable>
+                  </View>
+                );
+              })()}
             </View>
           )}
         </View>
@@ -677,6 +704,8 @@ const styles = StyleSheet.create({
   gameOver: { color: '#ffcf3a', fontWeight: '900', fontSize: 26, textAlign: 'center', marginBottom: 12, textShadowColor: '#000', textShadowRadius: 4 },
   waitTxt: { color: '#eee', fontSize: 16, fontWeight: '600' },
   bigBtn: { backgroundColor: '#3fae2a', borderRadius: 10, paddingHorizontal: 22, paddingVertical: 10, borderBottomWidth: 4, borderBottomColor: '#257a16' },
+  votes: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6 },
+  voteTxt: { color: '#fff', fontWeight: '800', fontSize: 14, marginHorizontal: 8 },
   bigBtnTxt: { color: '#fff', fontWeight: '900', fontSize: 16 },
   panel: { position: 'absolute', backgroundColor: 'rgba(32,36,64,0.96)', borderRadius: 12, padding: 8, zIndex: 80 },
   phrase: { backgroundColor: '#f3ead2', borderRadius: 8, paddingVertical: 5, paddingHorizontal: 8, marginVertical: 2 },

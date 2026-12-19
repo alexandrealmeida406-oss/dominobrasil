@@ -23,6 +23,7 @@ import {
   joinRoom,
   leaveRoom,
   rematch,
+  voteRematch,
   Room,
   RoomOptions,
   sendAction,
@@ -392,6 +393,8 @@ export default function App() {
       setConfirmQuit(true); // no meio da partida: pergunta antes (sair = desistir)
       return;
     }
+    // fim do raio: sair = votar "não" na revanche (a mesa fica sabendo)
+    if (code && uid && room?.game?.phase === 'gameOver') voteRematch(code, uid, false).catch(() => {});
     saveActiveRoom(null);
     leaveNow();
   };

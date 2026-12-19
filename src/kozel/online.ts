@@ -34,6 +34,7 @@ export interface Room {
   seen?: Record<string, number>; // presença na partida: último "estou aqui" de cada jogador (0 = fechou o app)
   quit?: Record<string, boolean>; // quem desistiu pelo botão Sair
   notice?: { text: string; at: number } | null; // aviso para a mesa inteira
+  rematchVotes?: Record<string, 'yes' | 'no'>; // votação da revanche no fim do raio
 }
 
 // ---------- presença na partida ----------
@@ -419,15 +420,35 @@ export async function fillWithBots(code: string, uid: string): Promise<void> {
 }
 
 /** Revanche com o mesmo grupo. */
-export async function rematch(code: string, uid: string): Promise<void> {
+/**
+ * Votação da revanche: cada jogador de verdade vota (bots aceitam sozinhos).
+ * Quando todos votam "sim", começa um novo raio na mesma mesa, mesmas cadeiras.
+ */
+export async function voteRematch(code: string, uid: string, yes: boolean): Promise<void> {
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(roomRef(code));
+    if (!snap.exists()) return;
     const room = snap.data() as Room;
     if (room.game?.phase !== 'gameOver') return;
     if (!room.playerUids.includes(uid)) throw new Error('Você não está nesta mesa.');
-    const game = createGame(room.players, { teams: room.teams, target: room.target });
-    tx.update(roomRef(code), { game, turnStartedAt: Date.now(), bubbles: {} });
+    const votes = { ...(room.rematchVotes ?? {}), [uid]: yes ? 'yes' : 'no' } as Record<string, 'yes' | 'no'>;
+    const humans = room.players.filter((p) => !isBot(p.uid));
+    const me = room.players.find((p) => p.uid === uid);
+    if (humans.every((p) => votes[p.uid] === 'yes')) {
+      const game = createGame(room.players, { teams: room.teams, target: room.target });
+      tx.update(roomRef(code), { game, turnStartedAt: Date.now(), bubbles: {}, rematchVotes: {}, quit: {}, notice: { text: 'Revanche! Bora pro próximo raio 🔥', at: Date.now() } });
+      return;
+    }
+    tx.update(roomRef(code), {
+      rematchVotes: votes,
+      ...(yes ? {} : { notice: { text: `${me?.name ?? 'Alguém'} não quer revanche`, at: Date.now() } }),
+    });
   });
+}
+
+/** Compatibilidade: revanche = votar "sim". */
+export async function rematch(code: string, uid: string): Promise<void> {
+  return voteRematch(code, uid, true);
 }
 
 /** Emoji ou frase rápida (balão em cima do avatar por alguns segundos). */
