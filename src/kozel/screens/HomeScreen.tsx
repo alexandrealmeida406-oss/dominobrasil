@@ -23,6 +23,7 @@ interface Props {
   onBots: (p: Profile, opt: RoomOptions) => void;
   onCourse?: (p: Profile) => void;
   onRanking: () => void;
+  onClub?: () => void;
   onAdmin?: () => void; // só aparece para a conta do administrador
   google: { name: string; email: string } | null;
   onGoogle: (p: Profile) => void;
@@ -35,7 +36,7 @@ const MODES = [
   { key: '4', label: '4', capacity: 4 as const, teams: false },
 ];
 
-export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onAdmin, google, onGoogle, onSignOut }: Props) {
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onSignOut }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
@@ -109,6 +110,11 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
               <Text style={[styles.rankTxt, { color: '#fff' }, narrow && { fontSize: 13 }]}>{narrow ? '📊' : '📊 PAINEL'}</Text>
             </Pressable>
           )}
+          {onClub && (
+            <Pressable onPress={onClub} hitSlop={10} style={[styles.rankBtn, styles.clubBtn, narrow && { paddingHorizontal: 12, paddingVertical: 8 }]}>
+              <Text style={[styles.rankTxt, { color: '#fff' }, narrow && { fontSize: 13 }]}>{narrow ? '🀄' : '🀄 O CLUBE'}</Text>
+            </Pressable>
+          )}
           <Pressable onPress={onRanking} hitSlop={10} style={[styles.rankBtn, narrow && { paddingHorizontal: 12, paddingVertical: 8 }]}>
             <Text style={[styles.rankTxt, narrow && { fontSize: 13 }]}>{narrow ? '🏆' : '🏆 RANKING'}</Text>
           </Pressable>
@@ -156,7 +162,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
 
       {/* cartão do modo */}
       <View style={{ alignItems: 'center', marginTop: H * 0.02 }}>
-        <View style={[styles.modeCard, { width: W * 0.24, minWidth: 190, height: H * 0.47 + (onCourse ? H * 0.1 : 0) }]}>
+        <View style={[styles.modeCard, { width: W * 0.24, minWidth: 190, height: H * 0.47 + (onCourse ? (H < 520 ? H * 0.05 : H * 0.1) : 0) }]}>
           <View style={styles.art}>
             <View style={{ transform: [{ rotate: '-18deg' }], position: 'absolute', left: '14%', top: '16%' }}>
               <Tile a={6} b={6} size={H * 0.06} />
@@ -171,14 +177,14 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           <View style={styles.ribbon}>
             <Text style={styles.ribbonTxt}>Dominó Almeida</Text>
           </View>
-          <Pressable disabled={!okName || busy} onPress={() => onCreate(profile(), opt)} style={[styles.play, { marginTop: 10, marginBottom: 6 }, (!okName || busy) && { opacity: 0.45 }]}>
+          <Pressable disabled={!okName || busy} onPress={() => onCreate(profile(), opt)} style={[styles.play, { marginTop: 10, marginBottom: 6 }, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.playTxt}>JOGAR ONLINE</Text>}
           </Pressable>
-          <Pressable disabled={!okName || busy} onPress={() => onBots(profile(), opt)} style={[styles.play, styles.botBtn, (!okName || busy) && { opacity: 0.45 }]}>
+          <Pressable disabled={!okName || busy} onPress={() => onBots(profile(), opt)} style={[styles.play, styles.botBtn, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
             <Text style={[styles.playTxt, { color: '#fff' }]}>CONTRA BOTS</Text>
           </Pressable>
           {onCourse && (
-            <Pressable disabled={busy} onPress={() => onCourse(profile())} style={[styles.play, styles.courseBtn, { marginTop: 6 }]}>
+            <Pressable disabled={busy} onPress={() => onCourse(profile())} style={[styles.play, styles.courseBtn, { marginTop: 6 }, H < 520 && styles.playSmall]}>
               <Text style={[styles.playTxt, { color: '#2b1838' }]}>🎓 CURSO DOMINÓ</Text>
             </Pressable>
           )}
@@ -312,6 +318,7 @@ const styles = StyleSheet.create({
   editDot: { position: 'absolute', right: -4, bottom: -2, backgroundColor: '#fff', borderRadius: 10, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   fieldLbl: { color: '#cfc6e6', fontSize: 11, marginBottom: 2 },
   input: { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, minWidth: 130, width: 140, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
+  clubBtn: { backgroundColor: '#8a3fd1', borderBottomColor: '#5c2690', marginRight: 8 },
   rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
   aviso: { position: 'absolute', left: 14, backgroundColor: 'rgba(20,16,36,0.85)', borderRadius: 12, borderWidth: 2, borderColor: '#ffd84a', paddingHorizontal: 12, paddingVertical: 8, zIndex: 6 },
   avisoTxt: { color: '#fff', fontWeight: '800', fontSize: 14 },
@@ -336,6 +343,7 @@ const styles = StyleSheet.create({
   art: { width: '86%', flex: 1, marginTop: 8, borderRadius: 8, backgroundColor: '#1d7a3c', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 3, borderColor: '#6e3a1c' },
   ribbon: { width: '112%', backgroundColor: '#c0242e', paddingVertical: 6, alignItems: 'center', borderWidth: 2, borderColor: '#7a0f16', marginTop: -10, borderRadius: 4 },
   ribbonTxt: { color: '#fff', fontWeight: '900', fontSize: 17 },
+  playSmall: { paddingVertical: 4, marginTop: 4, marginBottom: 4 },
   play: { width: '86%', backgroundColor: '#4dbb2a', borderRadius: 8, paddingVertical: 7, alignItems: 'center', marginVertical: 8, borderBottomWidth: 4, borderBottomColor: '#2d7d14' },
   courseBtn: { backgroundColor: '#ffd84a', borderBottomColor: '#c9a21c' },
   botBtn: { backgroundColor: '#2f8fe6', borderBottomColor: '#1a5fa6', marginTop: 0 },

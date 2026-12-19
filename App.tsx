@@ -38,6 +38,7 @@ import LobbyScreen from './src/kozel/screens/LobbyScreen';
 import GameScreen from './src/kozel/screens/GameScreen';
 import LocalGame from './src/kozel/screens/LocalGame';
 import CourseScreen from './src/kozel/screens/CourseScreen';
+import ClubScreen from './src/kozel/screens/ClubScreen';
 import RankingScreen from './src/kozel/screens/RankingScreen';
 import AdminScreen from './src/kozel/screens/AdminScreen';
 import { loadActiveRoom, loadLoginChoice, loadProfile, LoginChoice, Profile, saveActiveRoom, saveLoginChoice, saveProfile } from './src/kozel/storage';
@@ -69,6 +70,7 @@ export default function App() {
   const [local, setLocal] = useState<RoomOptions | null>(null); // partida contra bots
   const [course, setCourse] = useState<{ name: string; avatar: string; photo?: string } | null>(null); // Curso Dominó
   const [ranking, setRanking] = useState(false);
+  const [club, setClub] = useState(false); // história do Clube do Dominó
   const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -355,6 +357,13 @@ export default function App() {
         <AdminScreen onBack={() => setAdmin(false)} />
       </>
     );
+  if (club)
+    return (
+      <>
+        <ClubScreen onBack={() => setClub(false)} />
+        <ExitApp />
+      </>
+    );
   if (ranking)
     return (
       <>
@@ -427,6 +436,7 @@ export default function App() {
           defaultPhoto={photo}
           defaultCode={invite ?? ''}
           onRanking={() => setRanking(true)}
+          onClub={() => setClub(true)}
           onAdmin={isAdmin ? () => setAdmin(true) : undefined}
           google={google}
           onGoogle={loginGoogle}
