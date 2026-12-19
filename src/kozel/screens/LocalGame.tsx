@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import GameScreen from './GameScreen';
 import { Action, applyAction, autoAction, botAction, botRedealChoice, createGame, isBot, pickBots } from '../engine';
-import { Room, RoomOptions } from '../online';
+import { recordBotGame, Room, RoomOptions } from '../online';
 import { AVATARS } from '../components/avatars';
 import { getTexts } from '../texts';
 
@@ -28,7 +28,7 @@ function newRoom(name: string, avatar: string, opt: RoomOptions, photo = ''): Ro
   };
 }
 
-export default function LocalGame({ name, avatar, photo = '', opt, onExit }: { name: string; avatar: string; photo?: string; opt: RoomOptions; onExit: () => void }) {
+export default function LocalGame({ name, avatar, photo = '', opt, onExit, uid = null }: { name: string; avatar: string; photo?: string; opt: RoomOptions; onExit: () => void; uid?: string | null }) {
   const [room, setRoom] = useState<Room>(() => newRoom(name, avatar, opt, photo));
   const ref = useRef(room);
   ref.current = room;
@@ -43,6 +43,17 @@ export default function LocalGame({ name, avatar, photo = '', opt, onExit }: { n
 
   // vez de um bot → joga depois de ~1 s
   const g = room.game!;
+
+  // fim do raio → soma no ranking "Contra bots" (uma vez por partida)
+  const recorded = useRef<any>(null);
+  useEffect(() => {
+    if (g.phase !== 'gameOver' || g.winnerSide === null || !uid || recorded.current === g) return;
+    recorded.current = g;
+    const mySide = 0; // eu sou sempre o assento 0 (no 2X2 o lado 0 = assentos 0 e 2)
+    const won = g.winnerSide === mySide;
+    const lambreta = g.scores.every((v, i) => i === g.winnerSide || v === 0);
+    recordBotGame(uid, { name, avatar, photo }, won, lambreta).catch(() => {});
+  }, [g.phase]);
 
   // bot com 5 dobres decide se volta a mão
   useEffect(() => {
@@ -66,7 +77,7 @@ export default function LocalGame({ name, avatar, photo = '', opt, onExit }: { n
       // de vez em quando o bot manda um emoji/frase
       if (Math.random() < 0.08) {
         const uid = cur.players[cur.turn].uid;
-        const bp = getTexts().frasesBots; // editável no Firebase (config/textos)
+        const bp = getTexts().frases; // bots usam as MESMAS frases da mesa (config/textos → frases)
         const text = bp[Math.floor(Math.random() * bp.length)];
         setRoom((r) => (ref.current = { ...r, bubbles: { ...r.bubbles, [uid]: { text, at: Date.now() } } }));
       }

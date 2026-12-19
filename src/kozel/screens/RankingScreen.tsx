@@ -1,8 +1,8 @@
-// Ranking: Duplas · Mais vencedores · Maiores perdedores (jogos online).
+// Ranking: 🌐 Online (Duplas · Vencedores · Perdedores · Mais jogaram) e 🤖 Contra bots (sem duplas).
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import FaceAvatar from '../components/avatars';
-import { fetchRanking, RankKind, RankRow } from '../online';
+import { fetchRanking, RankKind, RankMode, RankRow } from '../online';
 
 const TABS: { key: RankKind; label: string; icon: string }[] = [
   { key: 'pairs', label: 'Duplas', icon: '🤝' },
@@ -12,9 +12,15 @@ const TABS: { key: RankKind; label: string; icon: string }[] = [
 ];
 const MEDAL = ['🥇', '🥈', '🥉'];
 
-export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { uid: string | null; onBack: () => void; loader?: (k: RankKind) => Promise<RankRow[]> }) {
+export default function RankingScreen({ uid, onBack, loader = (k, m) => fetchRanking(k, 30, m) }: { uid: string | null; onBack: () => void; loader?: (k: RankKind, m: RankMode) => Promise<RankRow[]> }) {
   const { height: H } = useWindowDimensions();
+  const [mode, setMode] = useState<RankMode>('online');
   const [tab, setTab] = useState<RankKind>('pairs');
+  const tabs = mode === 'bots' ? TABS.filter((t) => t.key !== 'pairs') : TABS; // contra bots não tem dupla
+  const pickMode = (m: RankMode) => {
+    setMode(m);
+    if (m === 'bots' && tab === 'pairs') setTab('winners');
+  };
   const [rows, setRows] = useState<RankRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,13 +28,13 @@ export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { 
     let alive = true;
     setRows(null);
     setError(null);
-    loader(tab)
+    loader(mode === 'bots' && tab === 'pairs' ? 'winners' : tab, mode)
       .then((r) => alive && setRows(r))
       .catch((e) => alive && setError(e?.message ?? 'Sem conexão'));
     return () => {
       alive = false;
     };
-  }, [tab]);
+  }, [tab, mode]);
 
   const losers = tab === 'losers';
   const av = Math.min(H * 0.075, 34); // cartões mais compactos
@@ -40,9 +46,18 @@ export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { 
           <Text style={styles.backTxt}>‹ Voltar</Text>
         </Pressable>
         <Text style={styles.title}>Ranking</Text>
+        <View style={styles.modes}>
+          {(['online', 'bots'] as RankMode[]).map((m) => (
+            <Pressable key={m} onPress={() => pickMode(m)} hitSlop={6} style={[styles.mode, mode === m && styles.modeOn]}>
+              <Text style={[styles.modeTxt, mode === m && { color: '#2b1838' }]} numberOfLines={1}>
+                {m === 'online' ? '🌐 Online' : '🤖 Contra bots'}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
       <View style={styles.tabs}>
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <Pressable key={t.key} onPress={() => setTab(t.key)} hitSlop={6} style={[styles.tab, tab === t.key && styles.tabOn]}>
             <Text style={[styles.tabTxt, tab === t.key && { color: '#fff' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {t.icon} {t.label}
@@ -54,7 +69,7 @@ export default function RankingScreen({ uid, onBack, loader = fetchRanking }: { 
       {!rows && !error && <ActivityIndicator color="#ffd84a" style={{ marginTop: 30 }} />}
       {error && <Text style={styles.empty}>Não consegui carregar o ranking ({error}).</Text>}
       {rows && rows.length === 0 && (
-        <Text style={styles.empty}>Ainda não tem ninguém aqui. Termine uma partida online (raio de 4) para entrar no ranking!</Text>
+        <Text style={styles.empty}>Ainda não tem ninguém aqui. {mode === 'bots' ? 'Termine uma partida contra bots (raio de 4) para entrar aqui!' : 'Termine uma partida online (raio de 4) para entrar no ranking!'}</Text>
       )}
       {rows && rows.length > 0 && (
         <FlatList
@@ -104,6 +119,10 @@ const styles = StyleSheet.create({
   back: { paddingVertical: 8, paddingRight: 16 },
   backTxt: { color: '#cfc6e6', fontWeight: '800', fontSize: 16 },
   title: { color: '#ffd84a', fontWeight: '900', fontSize: 22, marginRight: 16 },
+  modes: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 22, padding: 3 },
+  mode: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
+  modeOn: { backgroundColor: '#ffd84a' },
+  modeTxt: { color: '#e6dff5', fontWeight: '900', fontSize: 15 },
   tabs: { flexDirection: 'row', paddingHorizontal: '3%', paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(10,12,40,0.35)' },
   tab: { flex: 1, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 12, borderRadius: 10, marginHorizontal: 4, backgroundColor: 'rgba(255,255,255,0.1)' },
   tabOn: { backgroundColor: '#2f8fe6' },

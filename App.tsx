@@ -360,7 +360,7 @@ export default function App() {
         <ExitApp />
       </>
     );
-  if (local) return <LocalGame name={name || 'Você'} avatar={avatar} photo={photo} opt={local} onExit={() => setLocal(null)} />;
+  if (local) return <LocalGame name={name || 'Você'} avatar={avatar} photo={photo} opt={local} uid={uid} onExit={() => setLocal(null)} />;
 
   const needLogin = profileLoaded && choice !== undefined && gateNeeded && uid;
   if (needLogin) {

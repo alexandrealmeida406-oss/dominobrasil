@@ -375,9 +375,32 @@ export interface RankRow {
 }
 
 export type RankKind = 'pairs' | 'winners' | 'losers' | 'games';
+export type RankMode = 'online' | 'bots';
 
-export async function fetchRanking(kind: RankKind, max = 30): Promise<RankRow[]> {
-  const coll = kind === 'pairs' ? PAIRS : PLAYERS;
+// kozelBotPlayers/{uid}: ranking separado só de partidas CONTRA BOTS (cada aparelho grava o seu)
+const BOT_PLAYERS = 'kozelBotPlayers';
+
+/** Fim de uma partida contra bots (raio completo): soma no ranking de bots. */
+export async function recordBotGame(uid: string, p: { name: string; avatar: string; photo?: string }, won: boolean, lambreta: boolean): Promise<void> {
+  await setDoc(
+    doc(db, BOT_PLAYERS, uid),
+    {
+      name: p.name,
+      avatar: p.avatar ?? '',
+      photo: p.photo ?? '',
+      games: increment(1),
+      wins: increment(won ? 1 : 0),
+      losses: increment(won ? 0 : 1),
+      lambretasDadas: increment(won && lambreta ? 1 : 0),
+      lambretasLevadas: increment(!won && lambreta ? 1 : 0),
+      updatedAt: Date.now(),
+    },
+    { merge: true },
+  );
+}
+
+export async function fetchRanking(kind: RankKind, max = 30, mode: RankMode = 'online'): Promise<RankRow[]> {
+  const coll = mode === 'bots' ? BOT_PLAYERS : kind === 'pairs' ? PAIRS : PLAYERS;
   const field = kind === 'losers' ? 'losses' : kind === 'games' ? 'games' : 'wins';
   const snap = await getDocs(query(collection(db, coll), orderBy(field, 'desc'), limit(max)));
   return snap.docs
