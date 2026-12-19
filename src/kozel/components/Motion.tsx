@@ -81,7 +81,7 @@ export function HandTile({
   onTap: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
-  onDrop: (x: number, y: number) => boolean; // true = jogou
+  onDrop: (x: number, y: number) => boolean | 'reorder'; // true = jogou; 'reorder' = mudou de lugar na mão
 }) {
   const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const lift = useRef(new Animated.Value(0)).current;
@@ -107,7 +107,7 @@ export function HandTile({
         dragging.current = false;
       },
       onPanResponderMove: (_, g) => {
-        if (!props.current.bright) return;
+        // qualquer pedra pode ser arrastada (para reorganizar a mão); jogar na mesa só as que encaixam
         if (!dragging.current && Math.abs(g.dx) + Math.abs(g.dy) > 8) {
           dragging.current = true;
           props.current.onDragStart();
@@ -123,6 +123,10 @@ export function HandTile({
         const p = pointToApp(g.moveX, g.moveY);
         const played = props.current.onDrop(p.x, p.y);
         props.current.onDragEnd();
+        if (played === 'reorder') {
+          pan.setValue({ x: 0, y: 0 }); // já está no lugar novo da mão
+          return;
+        }
         if (!played) Animated.spring(pan, { toValue: { x: 0, y: 0 }, useNativeDriver: true, friction: 9, tension: 45 }).start();
       },
       onPanResponderTerminate: () => {

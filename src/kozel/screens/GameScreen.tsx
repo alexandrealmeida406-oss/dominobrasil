@@ -38,7 +38,14 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   const me = Math.max(0, g.players.findIndex((p) => p.uid === uid));
   const deciding = g.phase === 'playing' && (g.redealOffer?.length ?? 0) > 0; // alguém com 5 dobres decidindo
   const myTurn = g.phase === 'playing' && !deciding && g.turn === me;
-  const myHand = handOf(g, me);
+  const serverHand = handOf(g, me);
+  // a pessoa pode arrastar as pedras dentro da mão para reorganizar (só ela vê essa ordem)
+  const [handOrder, setHandOrder] = useState<TileT[]>([]);
+  const myHand = useMemo(() => {
+    const kept = handOrder.filter((t) => serverHand.includes(t));
+    const fresh = serverHand.filter((t) => !kept.includes(t)); // pedras novas (compradas/nova mão) vão pro fim
+    return [...kept, ...fresh];
+  }, [serverHand.join(','), handOrder]);
   const [selected, setSelected] = useState<TileT | null>(null);
   const [dragging, setDragging] = useState<TileT | null>(null);
   const [busy, setBusy] = useState(false);
@@ -152,8 +159,19 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
       .filter(Boolean) as { side: Side; r: TileRect; forbidden: boolean }[];
   }, [focusTile, g.moveNo, felt.w, felt.h]);
 
-  function dropTile(t: TileT, x: number, y: number): boolean {
-    if (!myTurn || y > handTop - H * 0.02) return false; // soltou na própria mão
+  function dropTile(t: TileT, x: number, y: number): boolean | 'reorder' {
+    if (y > handTop - H * 0.02) {
+      // soltou na própria mão: muda a pedra de lugar
+      const from = myHand.indexOf(t);
+      const left = W / 2 - (myHand.length * slotW) / 2;
+      const to = Math.max(0, Math.min(myHand.length - 1, Math.floor((x - left) / slotW)));
+      if (from < 0 || to === from) return false;
+      const next = myHand.filter((q) => q !== t);
+      next.splice(to, 0, t);
+      setHandOrder(next);
+      return 'reorder';
+    }
+    if (!myTurn || !canPlay(g, me)) return false;
     const fits = fitSides(g, t);
     const sides = playableSides(g, t);
     if (!fits.length) return false;
