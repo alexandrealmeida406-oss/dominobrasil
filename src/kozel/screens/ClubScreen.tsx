@@ -6,7 +6,7 @@ const MEMBROS = [
   'Alexandre Almeida', 'Bruno Almeida', 'Calão', 'Ciderval', 'Eduardo', 'Erick Almeida', 'Gabriel Almeida',
   'Gabriel Rezende', 'Leonardo Moreira', 'Luis Shibata', 'Marcelo Sá', 'Rafael (Andrade)', 'Silvão', 'Thiago',
 ];
-const EX = ['Isaac Almeida', 'Douglas Almeida'];
+const EX = ['Isaac Almeida', 'Douglas Almeida', 'Junior'];
 const CONDUTA = [
   'Respeitar todos os participantes, inclusive os que não sabem jogar.',
   'Manter a amizade acima de qualquer resultado.',
