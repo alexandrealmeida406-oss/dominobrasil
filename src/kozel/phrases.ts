@@ -12,6 +12,7 @@ export const PHRASES = [
   'Revanche???',
   'Kkkkkk',
   'Bom jogo, pessoal!',
+  'Precisa fazer o curso de dominó…',
 ];
 
 // as que os bots às vezes mandam
