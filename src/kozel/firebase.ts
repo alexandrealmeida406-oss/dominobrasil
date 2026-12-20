@@ -34,6 +34,50 @@ try {
 }
 export const db = _db;
 
+// Ativado somente no host exato de prévia, com o helper OAuth na mesma origem.
+const previewAuthHost = process.env.EXPO_PUBLIC_IOS_WEB_REDIRECT_PREVIEW_HOST;
+function isRedirectPreviewHost(): boolean {
+  return Platform.OS === 'web' && typeof window !== 'undefined' &&
+    !!previewAuthHost && window.location.protocol === 'https:' &&
+    window.location.host === previewAuthHost && firebaseConfig.authDomain === previewAuthHost;
+}
+
+export function useIosGoogleRedirectPreview(): boolean {
+  if (!isRedirectPreviewHost()) return false;
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  const ios = /iPhone|iPad|iPod/.test(nav.userAgent) ||
+    (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+  return ios && (nav.standalone === true || window.matchMedia('(display-mode: standalone)').matches);
+}
+
+export async function startIosGoogleRedirectPreview(): Promise<void> {
+  if (!useIosGoogleRedirectPreview()) throw new Error('Fluxo disponível somente no app da tela inicial da prévia.');
+  const provider = new FirebaseAuth.GoogleAuthProvider();
+  const current = auth.currentUser;
+  if (current?.isAnonymous) {
+    // Vincular mantém o UID do visitante; não troca silenciosamente para outro UID.
+    await FirebaseAuth.linkWithRedirect(current, provider);
+  } else {
+    await FirebaseAuth.signInWithRedirect(auth, provider);
+  }
+}
+
+let redirectCompletion: Promise<void> | undefined;
+export function finishGoogleRedirectPreview(): Promise<void> {
+  if (!isRedirectPreviewHost()) return Promise.resolve();
+  return redirectCompletion ??= (async () => {
+    try {
+      await FirebaseAuth.getRedirectResult(auth);
+    } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
+        throw new Error('Esta conta Google já está vinculada a outro jogador. O perfil de visitante não foi substituído.');
+      }
+      throw error;
+    }
+  })();
+}
+
 /** Login anônimo ("jogar sem conta"). Espera o login salvo carregar antes. */
 export async function ensureSignedIn(): Promise<FirebaseAuth.User> {
   await (auth as any).authStateReady?.();

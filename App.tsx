@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi também no Android novo (tela cheia)
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
+import { deleteAccount, ensureSignedIn, finishGoogleRedirectPreview, googleInfo, googleLoginAvailable, isGoogleUser, signInWithGoogle, signOutGoogle, startIosGoogleRedirectPreview, useIosGoogleRedirectPreview, watchUser } from './src/kozel/firebase';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
@@ -116,7 +116,10 @@ export default function App() {
   const me = (): Player => ({ uid: uid ?? '', name, avatar, photo });
 
   useEffect(() => {
-    ensureSignedIn().catch((e) => setError('Falha no login: ' + e.message));
+    finishGoogleRedirectPreview()
+      .catch((e) => setError('Falha no login com Google: ' + e.message))
+      .then(() => ensureSignedIn())
+      .catch((e) => setError('Falha no login: ' + e.message));
     // acompanha quem está logado (sem conta ou Google) — o id muda ao entrar numa conta Google antiga
     return watchUser((u) => {
       if (!u) return;
@@ -207,6 +210,10 @@ export default function App() {
 
   async function loginGoogle(current: Profile) {
     await run(async () => {
+      if (useIosGoogleRedirectPreview()) {
+        await startIosGoogleRedirectPreview();
+        return;
+      }
       const g = googleInfo(await signInWithGoogle());
       // com Google, a foto da conta entra no lugar do avatar (o jogador ainda pode trocar depois)
       const p: Profile = {
