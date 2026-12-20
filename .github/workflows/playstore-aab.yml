@@ -2,8 +2,10 @@
 # Rodar pelo botão "Run workflow" na aba Actions. O arquivo sai em Releases (pré-lançamento
 # "playstore-N") com o nome ClubeDoDomino.aab — é esse que se envia no Play Console.
 #
-# A chave de envio fica criptografada em play/upload.keystore.enc. A senha dela fica no
-# segredo PLAY_UPLOAD_PASSWORD (Settings → Secrets and variables → Actions).
+# A chave de envio é criada na 1ª vez que este workflow roda, usando a senha do segredo
+# PLAY_UPLOAD_PASSWORD (Settings → Secrets and variables → Actions — quem cria é o dono do
+# repositório). Ela fica guardada criptografada com essa senha em play/upload.keystore.enc.
+# Guarde a senha: sem ela não dá para abrir a chave.
 name: Play Store (AAB)
 
 on:
@@ -56,10 +58,31 @@ jobs:
       - name: Gerar projeto Android (expo prebuild)
         run: npx expo prebuild --platform android --no-install
 
+      - name: Criar a chave de envio (só na 1ª vez)
+        run: |
+          if [ ! -f play/upload.keystore.enc ]; then
+            mkdir -p play
+            keytool -genkeypair -storetype PKCS12 -keystore /tmp/upload.keystore -alias clubedodomino \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$PLAY_UPLOAD_PASSWORD" -keypass "$PLAY_UPLOAD_PASSWORD" \
+              -dname "CN=Clube do Domino, O=Clube do Domino, L=Sao Paulo, C=BR"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/upload.keystore \
+              -out play/upload.keystore.enc -pass env:PLAY_UPLOAD_PASSWORD
+            rm /tmp/upload.keystore
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add play/upload.keystore.enc
+            git commit -m "Play Store: chave de envio criada (criptografada) [skip ci]"
+            git push
+          fi
+
       - name: Abrir a chave de envio
         run: |
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in play/upload.keystore.enc \
             -out android/app/upload.keystore -pass env:PLAY_UPLOAD_PASSWORD
+
+      - name: Impressão digital da chave (SHA-1, para o login Google)
+        run: keytool -list -v -keystore android/app/upload.keystore -storepass "$PLAY_UPLOAD_PASSWORD" | grep -E "SHA1|SHA256"
 
       - name: Assinar com a chave de envio e numerar a versão
         run: node scripts/play-signing.mjs
