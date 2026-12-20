@@ -1,4 +1,4 @@
-// Motor de regras do Dominó de Ponta — puro TypeScript, sem dependências.
+// Motor de regras do Clube do Dominó — puro TypeScript, sem dependências.
 // Roda igual no app e no Firestore (estado 100% serializável: sem arrays
 // aninhados, sem undefined).
 //
@@ -90,7 +90,7 @@ export type Action =
 export const HAND_SIZE = 7;
 export const REDEAL_DOUBLES = 5; // quantos dobres na mão dão direito a voltar a mão
 export const doublesIn = (hand: Tile[]) => hand.filter(isDouble).length;
-export const GAME_NAME = 'Dominó Almeida';
+export const GAME_NAME = 'Clube do Dominó';
 
 export const hi = (t: Tile) => t % 10;
 export const lo = (t: Tile) => Math.floor(t / 10);

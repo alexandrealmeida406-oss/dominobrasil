@@ -19,7 +19,7 @@ const SITE = 'https://domino.bolaocopa.com';
 
 /** Abre o WhatsApp com o convite pronto: o link já leva o amigo direto para esta mesa. */
 async function inviteWhatsApp(code: string) {
-  const msg = `Bora jogar Dominó Almeida! 🎲 Entra na minha mesa: ${SITE}/?mesa=${code}  (código ${code})`;
+  const msg = `Bora jogar Clube do Dominó! 🎲 Entra na minha mesa: ${SITE}/?mesa=${code}  (código ${code})`;
   const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
   try {
     if (Platform.OS === 'web') window.open(url, '_blank');

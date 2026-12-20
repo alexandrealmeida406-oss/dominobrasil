@@ -1,6 +1,6 @@
-# Dominó de Ponta 🁣
+# Clube do Dominó 🁣
 
-Dominó de Ponta online: parceirada 2X2, raio de 4, sai o dobre de sena. Funciona no **iPhone, no Android e no navegador (site)**, tudo a partir do mesmo código (Expo + React Native + Firebase).
+Clube do Dominó online: parceirada 2X2, raio de 4, sai o dobre de sena. Funciona no **iPhone, no Android e no navegador (site)**, tudo a partir do mesmo código (Expo + React Native + Firebase).
 
 - Online com busca de partida (prioridade para jogadores de verdade; bots só depois de 1 minuto)
 - Contra bots, offline

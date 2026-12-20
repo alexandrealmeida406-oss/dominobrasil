@@ -1,4 +1,4 @@
-// Dominó de Ponta — tela raiz: Início → (Contra bots | Online: Espera "VS" → Mesa).
+// Clube do Dominó — tela raiz: Início → (Contra bots | Online: Espera "VS" → Mesa).
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi também no Android novo (tela cheia)

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Dominó Almeida",
+    "name": "Clube do Dominó",
     "slug": "dominobrasil",
     "version": "1.0.0",
     "orientation": "landscape",
@@ -26,8 +26,8 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "name": "Dominó Almeida",
-      "shortName": "Dominó Almeida",
+      "name": "Clube do Dominó",
+      "shortName": "Clube do Dominó",
       "themeColor": "#2b1838",
       "backgroundColor": "#2b1838",
       "favicon": "./assets/favicon.png"
@@ -44,7 +44,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Escolha uma foto para o seu perfil no Dominó Almeida."
+          "photosPermission": "Escolha uma foto para o seu perfil no Clube do Dominó."
         }
       ],
       "expo-screen-orientation",

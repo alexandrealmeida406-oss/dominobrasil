@@ -233,7 +233,7 @@ export const OUTRO: Lesson[] = [
     title: 'Resumo das regras',
     text: '• Na 1ª partida sai a 6-6; depois a saída gira no sentido horário\n• Encaixe número com número nas pontas\n• Dobre fica atravessado\n• Sem pedra que encaixe: passa\n• Bateu (acabou as pedras): a dupla ganha a partida\n• Fechou naturalmente: ganha a menor soma\n• Não vale fechar de propósito\n• Raio de 4; 4 x 0 é lambretinha\n• 5 dobres: pode voltar a mão',
   },
-  { title: 'Pronto! 🎉', text: 'Você já sabe jogar o Dominó Almeida. Agora treine CONTRA BOTS ou chame a galera no JOGAR ONLINE!' },
+  { title: 'Pronto! 🎉', text: 'Você já sabe jogar o Clube do Dominó. Agora treine CONTRA BOTS ou chame a galera no JOGAR ONLINE!' },
 ];
 
 /** Jogada do bot no curso: sempre a mesma (previsível), larga a mais pesada que pode. */

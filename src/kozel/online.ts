@@ -1,4 +1,4 @@
-// Mesas online do Dominó de Ponta no Firestore.
+// Mesas online do Clube do Dominó no Firestore.
 // Fluxo igual ao do app: escolhe partidas para vencer e jogadores (2 / 2X2 / 4),
 // cria a mesa e, quando todas as cadeiras enchem, a partida começa sozinha.
 // Cada jogada passa por uma transação validada pelo motor (engine.ts).

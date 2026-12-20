@@ -1,7 +1,7 @@
 # Monta o APK do Android de graça aqui no GitHub (sem conta Expo).
 # Dispara quando alguém envia uma etiqueta "apk-..." (ex.: apk-1) ou pelo botão
 # "Run workflow" na aba Actions. O APK fica em Releases, com link fixo:
-# https://github.com/alexandrealmeida406-oss/dominobrasil/releases/latest/download/DominoAlmeida.apk
+# https://github.com/alexandrealmeida406-oss/dominobrasil/releases/latest/download/ClubeDoDomino.apk
 name: APK Android
 
 on:
@@ -53,7 +53,7 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
 
       - name: Renomear
-        run: cp android/app/build/outputs/apk/release/app-release.apk DominoAlmeida.apk && ls -lh DominoAlmeida.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk ClubeDoDomino.apk && cp ClubeDoDomino.apk DominoAlmeida.apk && ls -lh *.apk  # o nome antigo continua, pro link antigo não quebrar
 
       - name: Liberar KVM (emulador)
         run: |
@@ -70,7 +70,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            adb install -r DominoAlmeida.apk
+            adb install -r ClubeDoDomino.apk
             adb logcat -c
             adb shell monkey -p br.com.clubedomino.app -c android.intent.category.LAUNCHER 1
             sleep 30
@@ -98,10 +98,12 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('apk-run-{0}', github.run_number) }}
           target_commitish: ${{ github.sha }}
-          name: Dominó Almeida — Android
+          name: Clube do Dominó — Android
           body: |
-            APK do Dominó Almeida para Android.
-            Baixe o arquivo DominoAlmeida.apk abaixo e abra no celular
+            APK do Clube do Dominó para Android.
+            Baixe o arquivo ClubeDoDomino.apk abaixo e abra no celular
             (o Android vai pedir para permitir a instalação deste app).
-          files: DominoAlmeida.apk
+          files: |
+            ClubeDoDomino.apk
+            DominoAlmeida.apk
           make_latest: true

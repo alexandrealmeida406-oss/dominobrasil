@@ -1,4 +1,4 @@
-// Tela inicial — cartão do modo "Dominó de Ponta" com JOGAR ONLINE / CONTRA BOTS,
+// Tela inicial — cartão do modo "Clube do Dominó" com JOGAR ONLINE / CONTRA BOTS,
 // perfil (avatar + apelido, salvos no celular) e a barra inferior de opções.
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -170,7 +170,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
             </View>
           </View>
           <View style={styles.ribbon}>
-            <Text style={styles.ribbonTxt}>Dominó Almeida</Text>
+            <Text style={styles.ribbonTxt}>Clube do Dominó</Text>
           </View>
           <Pressable disabled={!okName || busy} onPress={() => onCreate(profile(), opt)} style={[styles.play, { marginTop: 10, marginBottom: 6 }, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.playTxt}>JOGAR ONLINE</Text>}
@@ -201,7 +201,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           <Text style={styles.iosTipTitle}>📲 Você está no Safari</Text>
           {code.trim().length === 5 ? (
             <Text style={styles.iosTipTxt}>
-              Tem o app <Text style={{ fontWeight: '900' }}>Dominó Almeida</Text> na tela inicial? Copie o código{' '}
+              Tem o app <Text style={{ fontWeight: '900' }}>Clube do Dominó</Text> na tela inicial? Copie o código{' '}
               <Text style={{ color: '#ffd84a', fontWeight: '900' }}>{code.trim().toUpperCase()}</Text>, abra o app e cole em CÓDIGO.
             </Text>
           ) : (
