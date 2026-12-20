@@ -1,0 +1,85 @@
+# Monta o arquivo da Play Store (AAB) assinado com a chave de envio do Clube do Dominó.
+# Rodar pelo botão "Run workflow" na aba Actions. O arquivo sai em Releases (pré-lançamento
+# "playstore-N") com o nome ClubeDoDomino.aab — é esse que se envia no Play Console.
+#
+# A chave de envio fica criptografada em play/upload.keystore.enc. A senha dela fica no
+# segredo PLAY_UPLOAD_PASSWORD (Settings → Secrets and variables → Actions).
+name: Play Store (AAB)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+      EXPO_PUBLIC_FIREBASE_APP_ID: ${{ secrets.EXPO_PUBLIC_FIREBASE_APP_ID }}
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: domino-app-c02c4
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: domino-app-c02c4.firebaseapp.com
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '535983953306'
+      EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: domino-app-c02c4.firebasestorage.app
+      NODE_OPTIONS: --max-old-space-size=4096
+      PLAY_UPLOAD_PASSWORD: ${{ secrets.PLAY_UPLOAD_PASSWORD }}
+      # cada envio à loja precisa de um número de versão maior que o anterior
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir a senha da chave
+        run: |
+          if [ -z "$PLAY_UPLOAD_PASSWORD" ]; then
+            echo "::error::Falta o segredo PLAY_UPLOAD_PASSWORD (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Chaves do Firebase
+        run: node scripts/firebase-config-from-env.mjs
+
+      - name: Gerar projeto Android (expo prebuild)
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Abrir a chave de envio
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in play/upload.keystore.enc \
+            -out android/app/upload.keystore -pass env:PLAY_UPLOAD_PASSWORD
+
+      - name: Assinar com a chave de envio e numerar a versão
+        run: node scripts/play-signing.mjs
+
+      - name: Montar AAB
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Renomear
+        run: cp android/app/build/outputs/bundle/release/app-release.aab ClubeDoDomino.aab && ls -lh ClubeDoDomino.aab
+
+      - name: Publicar em Releases (pré-lançamento)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: playstore-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Clube do Dominó — Play Store (versão ${{ github.run_number }})
+          body: |
+            Arquivo para enviar no Google Play Console (Teste fechado → Criar nova versão).
+            Código da versão: ${{ github.run_number }}
+          files: ClubeDoDomino.aab
+          prerelease: true
+          make_latest: false
