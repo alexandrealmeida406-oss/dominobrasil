@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 const LOGO = require('../../../assets/logo.png');
+import { isRotated } from '../webScale';
 import FaceAvatar, { AVATARS } from '../components/avatars';
 import { RoomOptions } from '../online';
 import { RaioCross } from '../components/Raio';
@@ -62,6 +63,21 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
     !(navigator as any).standalone &&
     !(typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches);
   const [iosTip, setIosTip] = useState(true);
+  // app do iPhone (tela inicial) com o sistema em pé: o iOS mostra hora/bateria. Em tela cheia só deitando o
+  // celular com o "Bloqueio de Rotação" desligado.
+  const iosApp =
+    Platform.OS === 'web' &&
+    typeof navigator !== 'undefined' &&
+    /iPhone|iPod/.test(navigator.userAgent) &&
+    ((navigator as any).standalone || (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches));
+  const [rotTip, setRotTip] = useState(() => {
+    try {
+      return sessionStorage.getItem('rotTip') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const showRotTip = iosApp && rotTip && isRotated();
   const [copied, setCopied] = useState(false);
   const copyCode = async () => {
     try {
@@ -205,6 +221,29 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
             )}
             <Pressable onPress={() => setIosTip(false)} style={styles.iosTipBtn}>
               <Text style={styles.iosTipBtnTxt}>JOGAR AQUI</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      {showRotTip && (
+        <View style={[styles.iosTip, { top: H * 0.17, left: W * 0.03, width: W * 0.3 }]}>
+          <Text style={styles.iosTipTitle}>📱 Quer tela cheia?</Text>
+          <Text style={styles.iosTipTxt}>
+            Desligue o <Text style={{ fontWeight: '900' }}>Bloqueio de Rotação</Text> (Central de Controle, o cadeado com a setinha) e deite o celular. Aí some
+            a barra de hora e bateria.
+          </Text>
+          <View style={{ flexDirection: 'row', marginTop: 6 }}>
+            <Pressable
+              onPress={() => {
+                setRotTip(false);
+                try {
+                  sessionStorage.setItem('rotTip', 'off');
+                } catch {}
+              }}
+              style={styles.iosTipBtn}
+            >
+              <Text style={styles.iosTipBtnTxt}>ENTENDI</Text>
             </Pressable>
           </View>
         </View>

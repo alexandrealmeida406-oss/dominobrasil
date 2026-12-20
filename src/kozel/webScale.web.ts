@@ -106,3 +106,8 @@ export function setupWebScale() {
     wrapped.delete(handler);
   };
 }
+
+/** o jogo está girado 90° porque o celular (sistema) está em pé — no iPhone isso deixa a barra de hora/bateria aparecendo */
+export function isRotated() {
+  return rotated;
+}
