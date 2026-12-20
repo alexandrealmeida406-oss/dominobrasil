@@ -40,6 +40,7 @@ import LocalGame from './src/kozel/screens/LocalGame';
 import CourseScreen from './src/kozel/screens/CourseScreen';
 import ClubScreen from './src/kozel/screens/ClubScreen';
 import SplashScreen from './src/kozel/screens/SplashScreen';
+import { activateKeepAwakeAsync } from 'expo-keep-awake';
 import RankingScreen from './src/kozel/screens/RankingScreen';
 import AdminScreen from './src/kozel/screens/AdminScreen';
 import { loadActiveRoom, loadLoginChoice, loadProfile, LoginChoice, Profile, saveActiveRoom, saveLoginChoice, saveProfile } from './src/kozel/storage';
@@ -73,6 +74,17 @@ export default function App() {
   const [ranking, setRanking] = useState(false);
   const [club, setClub] = useState(false); // história do Clube do Dominó
   const [splashDone, setSplashDone] = useState(false); // abertura com o logo
+
+  // tela não apaga/bloqueia enquanto o app está aberto (Android, iPhone e site).
+  // No site o navegador solta a trava quando o app vai pro fundo, então pede de novo ao voltar.
+  useEffect(() => {
+    const keep = () => activateKeepAwakeAsync('clube').catch(() => {});
+    keep();
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onVis = () => document.visibilityState === 'visible' && keep();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
   const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
