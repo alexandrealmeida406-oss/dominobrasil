@@ -10,6 +10,8 @@
   // endereços do jogo (os dois funcionam)
   "workers_dev": true,
   "routes": [
+    { "pattern": "clubedodomino.com.br", "custom_domain": true },
+    { "pattern": "www.clubedodomino.com.br", "custom_domain": true },
     { "pattern": "domino.bolaocopa.com", "custom_domain": true }
   ],
   "assets": {
