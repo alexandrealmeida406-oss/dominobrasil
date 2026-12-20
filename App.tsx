@@ -39,6 +39,7 @@ import GameScreen from './src/kozel/screens/GameScreen';
 import LocalGame from './src/kozel/screens/LocalGame';
 import CourseScreen from './src/kozel/screens/CourseScreen';
 import ClubScreen from './src/kozel/screens/ClubScreen';
+import SplashScreen from './src/kozel/screens/SplashScreen';
 import RankingScreen from './src/kozel/screens/RankingScreen';
 import AdminScreen from './src/kozel/screens/AdminScreen';
 import { loadActiveRoom, loadLoginChoice, loadProfile, LoginChoice, Profile, saveActiveRoom, saveLoginChoice, saveProfile } from './src/kozel/storage';
@@ -71,6 +72,7 @@ export default function App() {
   const [course, setCourse] = useState<{ name: string; avatar: string; photo?: string } | null>(null); // Curso Dominó
   const [ranking, setRanking] = useState(false);
   const [club, setClub] = useState(false); // história do Clube do Dominó
+  const [splashDone, setSplashDone] = useState(false); // abertura com o logo
   const [admin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -355,6 +357,14 @@ export default function App() {
       <>
         <StatusBar hidden />
         <AdminScreen onBack={() => setAdmin(false)} />
+      </>
+    );
+  // 1º a abertura com o logo; depois a entrada (Google ou visitante); depois o menu
+  if (!splashDone)
+    return (
+      <>
+        <StatusBar hidden />
+        <SplashScreen onDone={() => setSplashDone(true)} />
       </>
     );
   if (club)

@@ -1,6 +1,6 @@
 // Tela de entrada — aparece antes do jogo: entrar com Google ou jogar como visitante.
 import React from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 interface Props {
   busy: boolean;
@@ -9,19 +9,21 @@ interface Props {
   onGuest: () => void;
 }
 
-const ICON = require('../../../assets/icon.png');
+import ClubLogo from '../components/ClubLogo';
 
 export default function LoginScreen({ busy, error, onGoogle, onGuest }: Props) {
   const { width: W, height: H } = useWindowDimensions();
-  const icon = Math.min(H * 0.34, 170);
+  const logo = Math.min(H * 0.62, W * 0.36, 300);
   return (
     <View style={styles.root}>
       <View style={[styles.glow, { width: W, height: H * 0.9, top: -H * 0.2, borderRadius: W }]} />
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Image source={ICON} style={{ width: icon, height: icon, borderRadius: icon * 0.22, marginRight: W * 0.05 }} />
+        <View style={{ marginRight: W * 0.05 }}>
+          <ClubLogo size={logo} />
+        </View>
         <View style={{ width: Math.min(W * 0.42, 340) }}>
-          <Text style={styles.title}>Clube do Dominó</Text>
-          <Text style={styles.sub}>Sai o dobre de sena · parceirada · raio de 4</Text>
+          <Text style={styles.title}>Bem-vindo ao Clube!</Text>
+          <Text style={styles.sub}>Como você quer entrar?</Text>
 
           <Pressable disabled={busy} onPress={onGoogle} style={[styles.google, busy && { opacity: 0.6 }]}>
             {busy ? (
