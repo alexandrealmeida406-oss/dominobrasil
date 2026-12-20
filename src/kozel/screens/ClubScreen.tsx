@@ -173,8 +173,8 @@ export default function ClubScreen({ onBack }: { onBack: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#2b1838' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: '4%', paddingTop: 12, paddingBottom: 8, backgroundColor: 'rgba(10,12,40,0.55)' },
+  root: { flex: 1, backgroundColor: '#04212c' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: '4%', paddingTop: 12, paddingBottom: 8, backgroundColor: 'rgba(0,14,20,0.55)' },
   back: { paddingVertical: 8, paddingRight: 16 },
   backTxt: { color: '#cfc6e6', fontWeight: '800', fontSize: 16 },
   title: { color: '#ffd84a', fontWeight: '900', fontSize: 22 },

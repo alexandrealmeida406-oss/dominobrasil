@@ -15,7 +15,7 @@ interface Props {
   onExpired?: () => void; // (sem uso: mesa com alguém dentro espera sem prazo)
 }
 
-const SITE = 'https://domino.bolaocopa.com';
+const SITE = 'https://clubedodomino.com.br';
 
 /** Abre o WhatsApp com o convite pronto: o link já leva o amigo direto para esta mesa. */
 async function inviteWhatsApp(code: string) {

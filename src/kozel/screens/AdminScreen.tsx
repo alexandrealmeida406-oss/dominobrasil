@@ -169,12 +169,12 @@ export default function AdminScreen({ onBack }: { onBack: () => void }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#2a1838' },
-  header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: '4%', paddingTop: 12, paddingBottom: 6, backgroundColor: 'rgba(10,12,40,0.55)' },
+  header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: '4%', paddingTop: 12, paddingBottom: 6, backgroundColor: 'rgba(0,14,20,0.55)' },
   back: { paddingVertical: 8, paddingRight: 16 },
   backTxt: { color: '#cfc6e6', fontWeight: '800', fontSize: 16 },
   title: { color: '#ffd84a', fontWeight: '900', fontSize: 22, marginRight: 14 },
   stats: { color: '#d8cff0', fontSize: 12, fontWeight: '700', flexShrink: 1 },
-  tabs: { flexDirection: 'row', paddingHorizontal: '3%', paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(10,12,40,0.35)' },
+  tabs: { flexDirection: 'row', paddingHorizontal: '3%', paddingTop: 8, paddingBottom: 10, backgroundColor: 'rgba(0,14,20,0.35)' },
   tab: { flex: 1, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 12, borderRadius: 10, marginHorizontal: 4, backgroundColor: 'rgba(255,255,255,0.1)' },
   tabOn: { backgroundColor: '#2f8fe6' },
   tabTxt: { color: '#c9c2dc', fontWeight: '800', fontSize: 15 },

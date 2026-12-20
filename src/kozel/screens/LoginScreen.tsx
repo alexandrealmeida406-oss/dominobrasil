@@ -49,8 +49,8 @@ export default function LoginScreen({ busy, error, onGoogle, onGuest }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#3a1240', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  glow: { position: 'absolute', left: 0, backgroundColor: '#a0185a', opacity: 0.35 },
+  root: { flex: 1, backgroundColor: '#021a24', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  glow: { position: 'absolute', left: 0, backgroundColor: '#0f5f74', opacity: 0.35 },
   title: { color: '#fff', fontSize: 30, fontWeight: '900' },
   sub: { color: '#e5c9ef', fontSize: 13, marginTop: 2, marginBottom: 16 },
   google: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderRadius: 10, paddingVertical: 11, borderBottomWidth: 3, borderBottomColor: '#c9c9d2' },

@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   card: {
     position: 'absolute',
     zIndex: 200,
-    backgroundColor: 'rgba(22,14,40,0.94)',
+    backgroundColor: 'rgba(3,26,36,0.94)',
     borderRadius: 14,
     borderWidth: 2,
     borderColor: '#ffd84a',
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 12,
   },
-  cardGlass: { backgroundColor: 'rgba(22,14,40,0.62)', borderColor: 'rgba(255,216,74,0.7)' },
+  cardGlass: { backgroundColor: 'rgba(3,26,36,0.62)', borderColor: 'rgba(255,216,74,0.7)' },
   head: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   title: { flex: 1, color: '#ffd84a', fontWeight: '900', fontSize: 17 },
   toggle: { color: '#cfc6e6', fontWeight: '800', fontSize: 13, marginLeft: 8 },

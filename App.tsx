@@ -52,7 +52,7 @@ export default function App() {
   const [uid, setUid] = useState<string | null>(null);
   const [google, setGoogle] = useState<{ name: string; email: string; photo: string } | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
-  // convite do WhatsApp: domino.bolaocopa.com/?mesa=ABCDE leva direto para a mesa
+  // convite do WhatsApp: clubedodomino.com.br/?mesa=ABCDE leva direto para a mesa
   const [invite, setInvite] = useState<string | null>(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
     const c = new URLSearchParams(window.location.search).get('mesa');
@@ -405,7 +405,7 @@ export default function App() {
 
   if ((!uid && !error) || (googleLoginAvailable && choice === undefined)) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#2b1838', justifyContent: 'center' }}>
+      <View style={{ flex: 1, backgroundColor: '#04212c', justifyContent: 'center' }}>
         <ActivityIndicator color="#ffd84a" />
       </View>
     );

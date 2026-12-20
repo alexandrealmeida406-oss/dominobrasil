@@ -7,6 +7,12 @@
   "build": {
     "command": "npm run web:build"
   },
+  // endereços do jogo (os dois funcionam)
+  "routes": [
+    { "pattern": "clubedodomino.com.br", "custom_domain": true },
+    { "pattern": "www.clubedodomino.com.br", "custom_domain": true },
+    { "pattern": "domino.bolaocopa.com", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"

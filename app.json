@@ -15,7 +15,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#1D8A3E",
+        "backgroundColor": "#00202D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -28,8 +28,8 @@
       "output": "single",
       "name": "Clube do Dominó",
       "shortName": "Clube do Dominó",
-      "themeColor": "#2b1838",
-      "backgroundColor": "#2b1838",
+      "themeColor": "#04212c",
+      "backgroundColor": "#04212c",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [

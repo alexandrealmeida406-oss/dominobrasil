@@ -303,7 +303,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
 
   return (
     <View style={styles.root}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#2b1838' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#04212c' }]} />
       <View style={[styles.vignette, { width: W * 1.2, height: H * 1.4, left: -W * 0.1, top: -H * 0.2, borderRadius: W }]} />
 
       {/* mesa */}

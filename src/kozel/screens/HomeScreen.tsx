@@ -1,8 +1,8 @@
 // Tela inicial — cartão do modo "Clube do Dominó" com JOGAR ONLINE / CONTRA BOTS,
 // perfil (avatar + apelido, salvos no celular) e a barra inferior de opções.
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import Tile from '../components/Tile';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+const LOGO = require('../../../assets/logo.png');
 import FaceAvatar, { AVATARS } from '../components/avatars';
 import { RoomOptions } from '../online';
 import { RaioCross } from '../components/Raio';
@@ -87,7 +87,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
 
   return (
     <View style={styles.root}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#3a1240' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#021a24' }]} />
       <View style={[styles.glow, { width: W, height: H * 0.9, left: 0, top: -H * 0.2, borderRadius: W }]} />
 
       {/* topo: perfil + entrar com código */}
@@ -157,21 +157,9 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
 
       {/* cartão do modo */}
       <View style={{ alignItems: 'center', marginTop: H * 0.02 }}>
-        <View style={[styles.modeCard, { width: W * 0.24, minWidth: 190, height: H * 0.47 + (onCourse ? (H < 520 ? H * 0.05 : H * 0.1) : 0) }]}>
-          <View style={styles.art}>
-            <View style={{ transform: [{ rotate: '-18deg' }], position: 'absolute', left: '14%', top: '16%' }}>
-              <Tile a={6} b={6} size={H * 0.06} />
-            </View>
-            <View style={{ transform: [{ rotate: '14deg' }], position: 'absolute', right: '14%', top: '20%' }}>
-              <Tile a={6} b={3} size={H * 0.052} />
-            </View>
-            <View style={{ transform: [{ rotate: '90deg' }], position: 'absolute', bottom: '6%' }}>
-              <Tile a={3} b={5} size={H * 0.04} />
-            </View>
-          </View>
-          <View style={styles.ribbon}>
-            <Text style={styles.ribbonTxt}>Clube do Dominó</Text>
-          </View>
+        <View style={[styles.modeCard, { width: W * 0.27, minWidth: 200, height: H * 0.47 + (onCourse ? (H < 520 ? H * 0.05 : H * 0.1) : 0) }]}>
+          {/* logo do Clube (fundo transparente) no centro do menu */}
+          <Image source={LOGO} style={styles.logo} resizeMode="contain" />
           <Pressable disabled={!okName || busy} onPress={() => onCreate(profile(), opt)} style={[styles.play, { marginTop: 10, marginBottom: 6 }, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.playTxt}>JOGAR ONLINE</Text>}
           </Pressable>
@@ -313,20 +301,20 @@ function Segment({ title, options, value, onChange, width }: { title: string; op
 
 const styles = StyleSheet.create({
   root: { flex: 1, overflow: 'hidden' },
-  glow: { position: 'absolute', backgroundColor: '#a0185a', opacity: 0.35 },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: '4%', backgroundColor: 'rgba(10,12,40,0.55)' },
+  glow: { position: 'absolute', backgroundColor: '#0f5f74', opacity: 0.4 },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: '4%', backgroundColor: 'rgba(0,14,20,0.55)' },
   avatarBtn: { borderWidth: 3, borderColor: '#1d5a63', borderRadius: 100 },
   editDot: { position: 'absolute', right: -4, bottom: -2, backgroundColor: '#fff', borderRadius: 10, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
   fieldLbl: { color: '#cfc6e6', fontSize: 11, marginBottom: 2 },
   input: { backgroundColor: 'rgba(255,255,255,0.1)', color: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 15, minWidth: 130, width: 140, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  clubBig: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#8a3fd1', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, borderBottomWidth: 3, borderBottomColor: '#5c2690' },
+  clubBig: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0b3a4a', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1.5, borderColor: '#e2b23f', borderBottomWidth: 3, borderBottomColor: '#a8801c' },
   clubBigIcon: { fontSize: 20, marginRight: 6 },
   clubBigTxt: { color: '#fff', fontWeight: '800', fontSize: 13, lineHeight: 15 },
-  clubBtn: { backgroundColor: '#8a3fd1', borderBottomColor: '#5c2690', marginRight: 8 },
+  clubBtn: { backgroundColor: '#0b3a4a', borderBottomColor: '#a8801c', marginRight: 8 },
   rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
   aviso: { position: 'absolute', left: 14, backgroundColor: 'rgba(20,16,36,0.85)', borderRadius: 12, borderWidth: 2, borderColor: '#ffd84a', paddingHorizontal: 12, paddingVertical: 8, zIndex: 6 },
   avisoTxt: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  adminBtn: { backgroundColor: '#6a3fd0', marginRight: 8 },
+  adminBtn: { backgroundColor: '#0f4a5c', marginRight: 8 },
   iosTip: { position: 'absolute', backgroundColor: 'rgba(20,16,36,0.94)', borderRadius: 12, borderWidth: 2, borderColor: '#2f8fe6', padding: 10, zIndex: 20 },
   iosTipTitle: { color: '#fff', fontWeight: '900', fontSize: 14, marginBottom: 3 },
   iosTipTxt: { color: '#e9e2fb', fontSize: 12, lineHeight: 16 },
@@ -343,10 +331,11 @@ const styles = StyleSheet.create({
   accountOut: { color: '#ffd84a', fontSize: 12, fontWeight: '900', marginLeft: 8 },
   smallBtn: { marginLeft: 8, backgroundColor: '#2f8fe6', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 3, borderBottomColor: '#1a5fa6' },
   smallBtnTxt: { color: '#fff', fontWeight: '900' },
-  modeCard: { backgroundColor: '#24485a', borderRadius: 12, borderWidth: 3, borderColor: '#6fb3c9', alignItems: 'center', overflow: 'visible' },
+  modeCard: { backgroundColor: 'rgba(6,44,58,0.92)', borderRadius: 12, borderWidth: 3, borderColor: '#e2b23f', alignItems: 'center', overflow: 'visible' },
+  logo: { width: '96%', flex: 1, marginTop: 6 },
   art: { width: '86%', flex: 1, marginTop: 8, borderRadius: 8, backgroundColor: '#1d7a3c', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 3, borderColor: '#6e3a1c' },
-  ribbon: { width: '112%', backgroundColor: '#c0242e', paddingVertical: 6, alignItems: 'center', borderWidth: 2, borderColor: '#7a0f16', marginTop: -10, borderRadius: 4 },
-  ribbonTxt: { color: '#fff', fontWeight: '900', fontSize: 17 },
+  ribbon: { width: '112%', backgroundColor: '#e2b23f', paddingVertical: 6, alignItems: 'center', borderWidth: 2, borderColor: '#8a6410', marginTop: -10, borderRadius: 4 },
+  ribbonTxt: { color: '#04212c', fontWeight: '900', fontSize: 17, letterSpacing: 0.5 },
   playSmall: { paddingVertical: 4, marginTop: 4, marginBottom: 4 },
   play: { width: '86%', backgroundColor: '#4dbb2a', borderRadius: 8, paddingVertical: 7, alignItems: 'center', marginVertical: 8, borderBottomWidth: 4, borderBottomColor: '#2d7d14' },
   courseBtn: { backgroundColor: '#ffd84a', borderBottomColor: '#c9a21c' },
@@ -354,15 +343,15 @@ const styles = StyleSheet.create({
   playTxt: { color: '#123a06', fontWeight: '900', fontSize: 16 },
   hint: { color: '#f2d27a', fontSize: 12, fontWeight: '700' },
   error: { color: '#ff8a80', marginTop: 2, fontSize: 12, textAlign: 'center', paddingHorizontal: 20 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(16,70,48,0.92)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', borderTopWidth: 2, borderTopColor: '#1f8a5a', paddingBottom: 22 }, // espaço para o "Fechar app"
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(3,30,40,0.95)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', borderTopWidth: 2, borderTopColor: '#e2b23f', paddingBottom: 22 }, // espaço para o "Fechar app"
   segTitle: { color: '#cfe8da', fontWeight: '700', fontSize: 15, marginBottom: 6 },
   seg: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 8, padding: 3 },
   segItem: { flex: 1, paddingVertical: 7, alignItems: 'center', borderRadius: 6 },
   segOn: { backgroundColor: '#2f8fe6' },
-  segTxt: { color: '#b8c9c0', fontWeight: '800', fontSize: 16 },
+  segTxt: { color: '#c9d6da', fontWeight: '800', fontSize: 16 },
   ruleTxt: { color: '#fff', fontWeight: '700' },
   pickBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
-  pickBox: { backgroundColor: '#2a2342', borderRadius: 16, padding: 14, borderWidth: 2, borderColor: '#4a3f72' },
+  pickBox: { backgroundColor: '#062c3a', borderRadius: 16, padding: 14, borderWidth: 2, borderColor: '#e2b23f' },
   pickTitle: { color: '#fff', fontWeight: '900', fontSize: 18, textAlign: 'center', marginBottom: 10 },
   pickItem: { margin: 5, borderRadius: 100, borderWidth: 3, borderColor: 'transparent' },
   pickOn: { borderColor: '#ffd84a' },

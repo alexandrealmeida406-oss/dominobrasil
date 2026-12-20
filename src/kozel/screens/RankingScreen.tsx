@@ -282,14 +282,14 @@ export default function RankingScreen({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#2b1838" },
+  root: { flex: 1, backgroundColor: "#04212c" },
   header: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: "4%",
     paddingTop: 12,
     paddingBottom: 6,
-    backgroundColor: "rgba(10,12,40,0.55)",
+    backgroundColor: "rgba(0,14,20,0.55)",
   },
   back: { paddingVertical: 8, paddingRight: 16 },
   backTxt: { color: "#cfc6e6", fontWeight: "800", fontSize: 16 },
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: "3%",
     paddingTop: 8,
     paddingBottom: 10,
-    backgroundColor: "rgba(10,12,40,0.35)",
+    backgroundColor: "rgba(0,14,20,0.35)",
   },
   tab: {
     flex: 1,
