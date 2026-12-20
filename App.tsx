@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi também no Android novo (tela cheia)
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { ensureSignedIn, googleInfo, googleLoginAvailable, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
+import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
@@ -32,6 +32,7 @@ import {
   sendBubble,
   sendTimeout,
   watchRoom,
+  deleteMyData,
 } from './src/kozel/online';
 import HomeScreen from './src/kozel/screens/HomeScreen';
 import LobbyScreen from './src/kozel/screens/LobbyScreen';
@@ -74,6 +75,7 @@ export default function App() {
   const [ranking, setRanking] = useState(false);
   const [club, setClub] = useState(false); // história do Clube do Dominó
   const [splashDone, setSplashDone] = useState(false); // abertura com o logo
+  const [confirmDelete, setConfirmDelete] = useState(false); // excluir conta
 
   // tela não apaga/bloqueia enquanto o app está aberto (Android, iPhone e site).
   // No site o navegador solta a trava quando o app vai pro fundo, então pede de novo ao voltar.
@@ -469,6 +471,7 @@ export default function App() {
               saveLoginChoice(null);
             })
           }
+          onDeleteAccount={() => setConfirmDelete(true)}
           onCourse={(p) => setCourse({ name: p.name.trim() || 'Você', avatar: p.avatar, photo: p.photo })}
           onBots={(p, opt) => {
             remember(p);
@@ -522,6 +525,33 @@ export default function App() {
         <View style={rs.toastWrap} pointerEvents="none">
           <View style={rs.toast}>
             <Text style={rs.toastTxt}>{toast.text}</Text>
+          </View>
+        </View>
+      )}
+      {confirmDelete && (
+        <View style={rs.bg}>
+          <View style={rs.box}>
+            <Text style={rs.title}>Excluir sua conta?</Text>
+            <Text style={rs.txt}>Apaga seu perfil, sua posição nos rankings e o registro do curso. Não dá para desfazer.</Text>
+            <View style={{ flexDirection: 'row', marginTop: 14 }}>
+              <Pressable style={rs.btn} onPress={() => setConfirmDelete(false)}>
+                <Text style={rs.btnTxt}>CANCELAR</Text>
+              </Pressable>
+              <Pressable
+                style={[rs.btn, { backgroundColor: '#c0392b', borderBottomColor: '#7a1f16' }]}
+                onPress={() => {
+                  setConfirmDelete(false);
+                  run(async () => {
+                    if (uid) await deleteMyData(uid);
+                    await deleteAccount();
+                    setChoice(null);
+                    saveLoginChoice(null);
+                  });
+                }}
+              >
+                <Text style={rs.btnTxt}>EXCLUIR</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       )}

@@ -29,6 +29,7 @@ interface Props {
   google: { name: string; email: string } | null;
   onGoogle: (p: Profile) => void;
   onSignOut: () => void;
+  onDeleteAccount?: () => void;
 }
 
 const MODES = [
@@ -37,7 +38,7 @@ const MODES = [
   { key: '4', label: '4', capacity: 4 as const, teams: false },
 ];
 
-export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onSignOut }: Props) {
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onSignOut, onDeleteAccount }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
@@ -316,6 +317,18 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
                 </Pressable>
               ))}
             </View>
+            {onDeleteAccount && (
+              <Pressable
+                onPress={() => {
+                  setPicker(false);
+                  onDeleteAccount();
+                }}
+                hitSlop={8}
+                style={{ alignSelf: 'center', marginTop: 8 }}
+              >
+                <Text style={{ color: '#ff9a8a', fontSize: 12, textDecorationLine: 'underline' }}>Excluir minha conta e meus dados</Text>
+              </Pressable>
+            )}
           </View>
         </Pressable>
       </Modal>

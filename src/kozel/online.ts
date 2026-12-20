@@ -2,7 +2,7 @@
 // Fluxo igual ao do app: escolhe partidas para vencer e jogadores (2 / 2X2 / 4),
 // cria a mesa e, quando todas as cadeiras enchem, a partida começa sozinha.
 // Cada jogada passa por uma transação validada pelo motor (engine.ts).
-import { collection, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, setDoc, Transaction, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, setDoc, Transaction, updateDoc, where, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { Action, applyAction, autoAction, createGame, GameState, isBot, pickBots, Player } from './engine';
 import { randomAvatarId } from './components/avatars';
@@ -620,4 +620,10 @@ export function watchLiveRooms(cb: (r: Room[]) => void, onErr: (e: Error) => voi
     (snap) => cb(snap.docs.map((d) => d.data() as Room)),
     onErr,
   );
+}
+
+/** Excluir conta: apaga tudo o que é só desta pessoa (perfil, ranking contra bots, curso, estatísticas). */
+export async function deleteMyData(uid: string): Promise<void> {
+  const refs = ['kozelUsers', 'kozelBotPlayers', 'kozelCourse', 'kozelPlayers'].map((c) => doc(db, c, uid));
+  await Promise.all(refs.map((r) => deleteDoc(r).catch(() => {})));
 }

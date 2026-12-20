@@ -132,3 +132,18 @@ export async function signOutGoogle(): Promise<void> {
   await FirebaseAuth.signOut(auth);
   await FirebaseAuth.signInAnonymously(auth);
 }
+
+/** Exclui a conta de login (se o Google pedir login recente, ao menos sai da conta) e volta como visitante. */
+export async function deleteAccount(): Promise<void> {
+  const u = auth.currentUser;
+  try {
+    if (u) await FirebaseAuth.deleteUser(u);
+  } catch {
+    // ex.: auth/requires-recent-login — os dados já foram apagados; só sai da conta
+  }
+  try {
+    await nativeGoogleSignOut();
+  } catch {}
+  await FirebaseAuth.signOut(auth).catch(() => {});
+  await FirebaseAuth.signInAnonymously(auth);
+}

@@ -40,8 +40,7 @@ service cloud.firestore {
     // só a conta Google do administrador lê a lista de todos.
     match /kozelUsers/{uid} {
       allow read: if request.auth != null && request.auth.token.email == 'alexandre.almeida406@gmail.com';
-      allow create, update: if request.auth != null && request.auth.uid == uid;
-      allow delete: if false;
+      allow create, update, delete: if request.auth != null && request.auth.uid == uid;
     }
 
     // Textos editáveis (frases da mesa, lambretinha, aviso): todos leem; o app só

@@ -51,6 +51,8 @@ function loadNext() {
 /** Chamar uma vez ao abrir o app: pede o consentimento (LGPD / rastreamento do iPhone) e inicia o AdMob. */
 export async function initAds(): Promise<void> {
   if (started || inExpoGo) return;
+  // sem bloco de anúncio de produção cadastrado: não liga o AdMob (nada é coletado)
+  if (!__DEV__ && !(Platform.OS === 'ios' ? IOS_INTERSTITIAL_ID : ANDROID_INTERSTITIAL_ID)) return;
   started = true;
   try {
     lib = require('react-native-google-mobile-ads');
