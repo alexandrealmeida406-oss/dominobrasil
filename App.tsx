@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi també
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as NavigationBar from 'expo-navigation-bar';
 import { AppState } from 'react-native';
-import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, handoffCodeFromUrl, isGoogleUser, resumeSafariHandoff, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
+import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, completeRedirectLogin, handoffCodeFromUrl, isGoogleUser, isIosHomeScreenApp, resumeSafariHandoff, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import SafariLoginScreen from './src/kozel/screens/SafariLoginScreen';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
@@ -231,6 +231,7 @@ export default function App() {
   }, []);
 
   // perfil atual sempre à mão (para quando o login do Safari termina depois do iPhone recarregar o atalho)
+  const iosPwa = isIosHomeScreenApp();
   const profileRef = useRef<Profile>({ name: '', avatar: 'a1', photo: '' });
   profileRef.current = { name, avatar, photo };
   function applyGoogle(u: Parameters<typeof googleInfo>[0], current: Profile) {
@@ -260,6 +261,10 @@ export default function App() {
         .catch((e) => alive && setError(e?.message ?? String(e)));
     };
     check();
+    // login que foi ao Google e voltou na mesma tela (atalho do iPhone)
+    completeRedirectLogin()
+      .then((u) => u && alive && (setError(null), applyGoogle(u, profileRef.current)))
+      .catch((e) => alive && setError(e?.message ?? String(e)));
     document.addEventListener('visibilitychange', check);
     window.addEventListener('focus', check);
     return () => {
@@ -269,9 +274,9 @@ export default function App() {
     };
   }, [handoff]);
 
-  async function loginGoogle(current: Profile) {
+  async function loginGoogle(current: Profile, viaSafari = false) {
     await run(async () => {
-      const g = googleInfo(await signInWithGoogle((m) => setError(m)));
+      const g = googleInfo(await signInWithGoogle((m) => setError(m), { viaSafari }));
       setError(null);
       // com Google, a foto da conta entra no lugar do avatar (o jogador ainda pode trocar depois)
       const p: Profile = {
@@ -485,6 +490,7 @@ export default function App() {
           busy={busy}
           error={error}
           onGoogle={() => loginGoogle({ name, avatar, photo })}
+          onGoogleSafari={iosPwa ? () => loginGoogle({ name, avatar, photo }, true) : undefined}
           onGuest={() => {
             setChoice('guest');
             saveLoginChoice('guest');
@@ -542,6 +548,7 @@ export default function App() {
           onAdmin={isAdmin ? () => setAdmin(true) : undefined}
           google={google}
           onGoogle={loginGoogle}
+          onGoogleSafari={iosPwa ? (p: Profile) => loginGoogle(p, true) : undefined}
           onSignOut={() =>
             run(async () => {
               await signOutGoogle();

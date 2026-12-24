@@ -7,11 +7,12 @@ interface Props {
   error: string | null;
   onGoogle: () => void;
   onGuest: () => void;
+  onGoogleSafari?: () => void; // atalho do iPhone: plano B, entrar pelo Safari
 }
 
 import ClubLogo from '../components/ClubLogo';
 
-export default function LoginScreen({ busy, error, onGoogle, onGuest }: Props) {
+export default function LoginScreen({ busy, error, onGoogle, onGuest, onGoogleSafari }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const logo = Math.min(H * 0.62, W * 0.36, 300);
   return (
@@ -36,6 +37,11 @@ export default function LoginScreen({ busy, error, onGoogle, onGuest }: Props) {
             )}
           </Pressable>
           <Text style={styles.note}>Guarda seu nome, foto e ranking em qualquer aparelho</Text>
+          {onGoogleSafari && (
+            <Pressable disabled={busy} onPress={onGoogleSafari} hitSlop={6}>
+              <Text style={[styles.note, { textDecorationLine: 'underline', color: '#e5c9ef' }]}>O Google bloqueou? Entrar pelo Safari</Text>
+            </Pressable>
+          )}
 
           <Pressable disabled={busy} onPress={onGuest} style={[styles.guest, busy && { opacity: 0.6 }]}>
             <Text style={styles.guestTxt}>Jogar como visitante</Text>

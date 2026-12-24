@@ -28,6 +28,7 @@ interface Props {
   onAdmin?: () => void; // só aparece para a conta do administrador
   google: { name: string; email: string } | null;
   onGoogle: (p: Profile) => void;
+  onGoogleSafari?: (p: Profile) => void; // atalho do iPhone: plano B, entrar pelo Safari
   onSignOut: () => void;
   onDeleteAccount?: () => void;
 }
@@ -38,7 +39,7 @@ const MODES = [
   { key: '4', label: '4', capacity: 4 as const, teams: false },
 ];
 
-export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onSignOut, onDeleteAccount }: Props) {
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onGoogleSafari, onSignOut, onDeleteAccount }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
@@ -146,7 +147,13 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
                   <Text style={styles.googleG}>G</Text>
                   <Text style={styles.googleTxt}>{narrow ? 'Entrar' : 'Entrar com Google'}</Text>
                 </Pressable>
-                {!narrow && <Text style={styles.anonTxt}>ou jogue sem conta</Text>}
+                {onGoogleSafari ? (
+                  <Pressable onPress={() => onGoogleSafari(profile())} disabled={busy} hitSlop={6}>
+                    <Text style={[styles.anonTxt, { textDecorationLine: 'underline' }]}>bloqueou? pelo Safari</Text>
+                  </Pressable>
+                ) : (
+                  !narrow && <Text style={styles.anonTxt}>ou jogue sem conta</Text>
+                )}
               </View>
             ))}
         </View>

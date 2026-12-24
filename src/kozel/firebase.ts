@@ -13,10 +13,7 @@ const firstInit = getApps().length === 0;
 // No site, o login com Google passa pelo nosso próprio domínio (o worker repassa /__/auth para o
 // Firebase). Isso evita o bloqueio do iPhone ("missing initial state") e mostra clubedodomino.com.br.
 const OWN_HOSTS = ['clubedodomino.com.br', 'www.clubedodomino.com.br', 'domino.bolaocopa.com'];
-// Por enquanto só no iPhone/iPad (onde o caminho antigo falha); nos outros aparelhos o login
-// continua pelo firebaseapp.com até o Google terminar de propagar os novos endereços.
-const appleTouch = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-const ownHost = Platform.OS === 'web' && typeof window !== 'undefined' && appleTouch && OWN_HOSTS.includes(window.location.hostname) ? window.location.hostname : null;
+const ownHost = Platform.OS === 'web' && typeof window !== 'undefined' && OWN_HOSTS.includes(window.location.hostname) ? window.location.hostname : null;
 const config = ownHost ? { ...firebaseConfig, authDomain: ownHost } : firebaseConfig;
 export const app = firstInit ? initializeApp(config) : getApp();
 
@@ -232,10 +229,53 @@ export async function completeSafariHandoff(code: string): Promise<void> {
   }
 }
 
-export async function signInWithGoogle(onWaiting?: (msg: string) => void): Promise<FirebaseAuth.User> {
+/**
+ * Atalho do iPhone: login na própria tela do atalho (vai ao Google e volta), sem abrir o Safari.
+ * A página sai do ar e volta; o resultado é lido por completeRedirectLogin() ao abrir o app.
+ */
+async function signInViaRedirect(): Promise<FirebaseAuth.User> {
+  const provider = new FirebaseAuth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const current = auth.currentUser ?? (await ensureSignedIn());
+  try {
+    window.localStorage.setItem(REDIRECT_KEY, String(Date.now()));
+  } catch {}
+  if (current.isAnonymous) await FirebaseAuth.linkWithRedirect(current, provider);
+  else await FirebaseAuth.signInWithRedirect(auth, provider);
+  return new Promise<FirebaseAuth.User>(() => {}); // a página vai para o Google
+}
+
+const REDIRECT_KEY = 'clube.loginRedirect';
+
+/** Ao abrir o app: termina o login que foi ao Google e voltou (atalho do iPhone). */
+export async function completeRedirectLogin(): Promise<FirebaseAuth.User | null> {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  let pending = false;
+  try {
+    pending = !!window.localStorage.getItem(REDIRECT_KEY);
+    window.localStorage.removeItem(REDIRECT_KEY);
+  } catch {}
+  if (!pending) return null;
+  try {
+    const r = await FirebaseAuth.getRedirectResult(auth);
+    if (!r) return null;
+    const g = googleInfo(r.user);
+    await FirebaseAuth.updateProfile(r.user, { displayName: g.name || null, photoURL: g.photo || null }).catch(() => {});
+    return r.user;
+  } catch (e: any) {
+    const code = e?.code ?? '';
+    if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
+      const cred = FirebaseAuth.GoogleAuthProvider.credentialFromError(e);
+      if (cred) return (await FirebaseAuth.signInWithCredential(auth, cred)).user;
+    }
+    throw new Error('Não consegui entrar com o Google (' + (code || e?.message) + '). Se o Google bloquear, toque em "Entrar pelo Safari".');
+  }
+}
+
+export async function signInWithGoogle(onWaiting?: (msg: string) => void, opts?: { viaSafari?: boolean }): Promise<FirebaseAuth.User> {
   if (!googleLoginAvailable) throw new Error('Login com Google ainda não está disponível no app. Use "Jogar sem conta".');
   if (Platform.OS !== 'web') return signInWithGoogleNative();
-  if (isIosHomeScreenApp()) return signInViaSafari(onWaiting);
+  if (isIosHomeScreenApp()) return opts?.viaSafari ? signInViaSafari(onWaiting) : signInViaRedirect();
   const A = FirebaseAuth as any;
   const provider = new FirebaseAuth.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
