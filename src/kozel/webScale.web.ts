@@ -13,6 +13,11 @@ const BASE_W = 980;
 let k = 1; // ampliação
 let rotated = false; // jogo girado 90° (celular em pé)
 let inset = 0; // reservado (o iOS já tira a faixa de hora/bateria da área do site)
+// computador com janela estreita/alta: o jogo é pensado deitado, então fica numa faixa
+// "deitada" centralizada (tarjas em cima/embaixo) em vez de esticar para cima e cortar
+const MAX_ASPECT = 0.75; // altura/largura máxima do jogo
+let boxTop = 0; // em px da tela
+let boxH = 0; // altura do jogo, em px do jogo
 
 
 function isTouch() {
@@ -43,7 +48,15 @@ function apply() {
   inset = 0;
   const lw = rotated ? sh - inset : sw; // largura/altura "deitada"
   const lh = rotated ? sw : sh;
-  k = Math.max(1, Math.min(2.4, Math.min(lh / BASE_H, lw / BASE_W)));
+  // celular: nunca reduz (k ≥ 1). Computador: reduz se a janela for menor que o jogo (janela estreita)
+  const fit = Math.min(lh / BASE_H, lw / BASE_W);
+  k = rotated || isTouch() ? Math.max(1, Math.min(2.4, fit)) : Math.max(0.45, Math.min(2.4, fit));
+  boxTop = 0;
+  boxH = lh / k;
+  if (!rotated && !isTouch() && boxH > (lw / k) * MAX_ASPECT) {
+    boxH = (lw / k) * MAX_ASPECT;
+    boxTop = Math.round((lh - boxH * k) / 2);
+  }
   const html = document.documentElement.style as any;
   html.zoom = k === 1 ? '' : String(k);
   const body = document.body?.style as any;
@@ -60,14 +73,22 @@ function apply() {
       transform: `translate(${sw / k}px, ${inset / k}px) rotate(90deg)`,
     });
   } else {
-    Object.assign(body, { position: 'fixed', top: '0px', left: '0px', width: '', height: '', transformOrigin: '', transform: '' });
+    Object.assign(body, {
+      position: 'fixed',
+      top: boxTop ? `${boxTop / k}px` : '0px',
+      left: '0px',
+      width: '',
+      height: boxTop ? `${boxH}px` : '',
+      transformOrigin: '',
+      transform: '',
+    });
   }
 }
 
 /** Ponto da tela (toque/mouse) → ponto no jogo. */
 export function pointToApp(x: number, y: number): { x: number; y: number } {
   if (rotated) return { x: (y - inset) / k, y: (window.innerWidth - x) / k };
-  return { x: x / k, y: y / k };
+  return { x: x / k, y: (y - boxTop) / k };
 }
 
 /** Deslocamento na tela → deslocamento no jogo. */
@@ -90,7 +111,7 @@ export function setupWebScale() {
     const v = get(dim);
     const w = rotated ? v.height - inset : v.width;
     const h = rotated ? v.width : v.height;
-    return { ...v, width: Math.round(w / k), height: Math.round(h / k) };
+    return { ...v, width: Math.round(w / k), height: Math.round(boxTop ? boxH : h / k) };
   };
   const add = D.addEventListener.bind(D);
   const remove = D.removeEventListener.bind(D);

@@ -8,9 +8,9 @@ export default function SplashScreen({ onDone }: { onDone: () => void }) {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.sequence([
-      Animated.timing(t, { toValue: 1, duration: 650, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true }),
-      Animated.delay(1300),
-      Animated.timing(t, { toValue: 2, duration: 300, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      Animated.timing(t, { toValue: 1, duration: 450, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true }),
+      Animated.delay(450), // abertura curta (QA PERF-04): ~1,1 s no total
+      Animated.timing(t, { toValue: 2, duration: 200, easing: Easing.in(Easing.quad), useNativeDriver: true }),
     ]).start(() => onDone());
   }, []);
   const size = Math.min(H * 0.72, W * 0.5, 360);

@@ -1,4 +1,4 @@
-// Ranking: 🌐 Online (Duplas · Vencedores · Perdedores · Mais jogaram) e 🤖 Contra bots (sem duplas).
+// Ranking: 🌐 Online, 👥 Duplas reais (2X2 só com 4 pessoas, sem bot), 🤖 Contra bots e 🎓 Curso.
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -17,6 +17,7 @@ import {
   RankKind,
   RankMode,
   RankRow,
+  REAL_RANK_SINCE,
 } from "../online";
 
 const TABS: { key: RankKind; label: string; icon: string }[] = [
@@ -39,10 +40,11 @@ export default function RankingScreen({
   const { height: H } = useWindowDimensions();
   const [mode, setMode] = useState<RankMode>("online");
   const [tab, setTab] = useState<RankKind>("pairs");
-  const tabs = mode === "bots" ? TABS.filter((t) => t.key !== "pairs") : TABS; // contra bots não tem dupla
+  const solo = mode === "bots" || mode === "reais"; // sem aba de duplas: bots não têm dupla; reais conta por jogador
+  const tabs = solo ? TABS.filter((t) => t.key !== "pairs") : TABS;
   const pickMode = (m: RankMode) => {
     setMode(m);
-    if (m === "bots" && tab === "pairs") setTab("winners");
+    if ((m === "bots" || m === "reais") && tab === "pairs") setTab("winners");
   };
   const [rows, setRows] = useState<RankRow[] | null>(null);
   const [course, setCourse] = useState<CourseRow[] | null>(null);
@@ -61,7 +63,7 @@ export default function RankingScreen({
         alive = false;
       };
     }
-    loader(mode === "bots" && tab === "pairs" ? "winners" : tab, mode)
+    loader(solo && tab === "pairs" ? "winners" : tab, mode)
       .then((r) => alive && setRows(r))
       .catch((e) => alive && setError(e?.message ?? "Sem conexão"));
     return () => {
@@ -80,7 +82,7 @@ export default function RankingScreen({
         </Pressable>
         <Text style={styles.title}>Ranking</Text>
         <View style={styles.modes}>
-          {(["online", "bots", "curso"] as RankMode[]).map((m) => (
+          {(["online", "reais", "bots", "curso"] as RankMode[]).map((m) => (
             <Pressable
               key={m}
               onPress={() => pickMode(m)}
@@ -93,7 +95,9 @@ export default function RankingScreen({
               >
                 {m === "online"
                   ? "🌐 Online"
-                  : m === "bots"
+                  : m === "reais"
+                    ? "👥 Duplas reais"
+                    : m === "bots"
                     ? "🤖 Contra bots"
                     : "🎓 Curso"}
               </Text>
@@ -196,13 +200,22 @@ export default function RankingScreen({
           Ainda não tem ninguém aqui.{" "}
           {mode === "bots"
             ? "Termine uma partida contra bots (raio de 4) para entrar aqui!"
-            : "Termine uma partida online (raio de 4) para entrar no ranking!"}
+            : mode === "reais"
+              ? `Só conta 2X2 com 4 pessoas de verdade, sem bot entrar em nenhum momento. Contando desde ${REAL_RANK_SINCE}: junte 3 amigos e seja o primeiro!`
+              : "Termine uma partida online (raio de 4) para entrar no ranking!"}
         </Text>
       )}
       {mode !== "curso" && rows && rows.length > 0 && (
         <FlatList
           data={rows}
           keyExtractor={(r) => r.id}
+          ListHeaderComponent={
+            mode === "reais" ? (
+              <Text style={[styles.sub, { textAlign: "center", marginVertical: 4 }]}>
+                👥 Só 2X2 com 4 pessoas de verdade, sem bot · desde {REAL_RANK_SINCE}
+              </Text>
+            ) : undefined
+          }
           contentContainerStyle={{
             paddingHorizontal: "6%",
             paddingBottom: 20,
@@ -300,9 +313,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 3,
   },
-  mode: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
+  mode: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 20 },
   modeOn: { backgroundColor: "#ffd84a" },
-  modeTxt: { color: "#e6dff5", fontWeight: "900", fontSize: 15 },
+  modeTxt: { color: "#e6dff5", fontWeight: "900", fontSize: 13 },
   tabs: {
     flexDirection: "row",
     paddingHorizontal: "3%",

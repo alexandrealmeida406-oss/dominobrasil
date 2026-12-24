@@ -177,6 +177,12 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
         <View style={[styles.modeCard, { width: W * 0.27, minWidth: 200, height: H * 0.47 + (onCourse ? (H < 520 ? H * 0.05 : H * 0.1) : 0) }]}>
           {/* logo do Clube (fundo transparente) no centro do menu */}
           <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+          {/* aviso dentro do cartão (antes flutuava por cima do botão do curso) */}
+          {!okName && (
+            <Text style={styles.hintCard} numberOfLines={2}>
+              {mesa.length === 5 ? `Digite seu apelido e toque ENTRAR (mesa ${mesa})` : '👆 Digite seu apelido para jogar'}
+            </Text>
+          )}
           <Pressable disabled={!okName || busy} onPress={() => onCreate(profile(), opt)} style={[styles.play, { marginTop: 10, marginBottom: 6 }, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.playTxt}>JOGAR ONLINE</Text>}
           </Pressable>
@@ -197,7 +203,6 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
             <Text style={styles.avisoTxt}>📣 {aviso}</Text>
           </View>
         )}
-        {!okName && <Text style={styles.hint}>{mesa.length === 5 ? `Digite seu apelido e toque ENTRAR para ir à mesa ${mesa}` : 'Digite seu apelido para jogar'}</Text>}
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
 
@@ -394,6 +399,7 @@ const styles = StyleSheet.create({
   botBtn: { backgroundColor: '#2f8fe6', borderBottomColor: '#1a5fa6', marginTop: 0 },
   playTxt: { color: '#123a06', fontWeight: '900', fontSize: 16 },
   hint: { color: '#f2d27a', fontSize: 12, fontWeight: '700' },
+  hintCard: { color: '#ffe38a', fontSize: 12, fontWeight: '800', textAlign: 'center', marginTop: 2, marginBottom: 2 },
   error: { color: '#ff8a80', marginTop: 2, fontSize: 12, textAlign: 'center', paddingHorizontal: 20 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(3,30,40,0.95)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', borderTopWidth: 2, borderTopColor: '#e2b23f', paddingBottom: 22 }, // espaço para o "Fechar app"
   segTitle: { color: '#cfe8da', fontWeight: '700', fontSize: 15, marginBottom: 6 },

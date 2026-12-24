@@ -1,0 +1,116 @@
+// Testes das regras do Firestore (QA DOM-01) — rodam no emulador, no GitHub Actions.
+// Não tocam no Firebase de verdade.
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, setDoc, writeBatch, increment, deleteDoc, getDoc } from 'firebase/firestore';
+
+const env = await initializeTestEnvironment({
+  projectId: 'demo-clube',
+  firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+});
+const P = ['ana', 'bia', 'caio', 'duda'];
+let pass = 0, fail = 0;
+async function t(name, fn) {
+  try { await fn(); pass++; console.log('PASS', name); } catch (e) { fail++; console.log('FAIL', name, '-', e?.message ?? e); }
+}
+async function seedRoom(code, phase = 'playing', players = P) {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'kozelRooms', code), {
+      hostUid: players[0], playerUids: players, capacity: 4, status: 'playing', game: { phase },
+    });
+  });
+}
+const res = (code, won, extra = {}) => ({
+  name: 'x', games: increment(1), wins: increment(won ? 1 : 0), losses: increment(won ? 0 : 1),
+  lambretasDadas: increment(0), lambretasLevadas: increment(0), updatedAt: 1, lastRoom: code, ...extra,
+});
+const db = (uid) => env.authenticatedContext(uid).firestore();
+
+// 1) fim de partida legítimo: mesa vira gameOver e os 4 (+ reais + duplas) somam juntos
+await t('fim de partida válido grava os 4 jogadores, duplas reais e duplas', async () => {
+  await seedRoom('R1');
+  const f = db('ana'); const b = writeBatch(f);
+  b.update(doc(f, 'kozelRooms', 'R1'), { 'game.phase': 'gameOver' });
+  P.forEach((u, i) => {
+    b.set(doc(f, 'kozelPlayers', u), res('R1', i % 2 === 0), { merge: true });
+    b.set(doc(f, 'kozelRealPlayers', u), res('R1', i % 2 === 0), { merge: true });
+  });
+  b.set(doc(f, 'kozelPairs', 'ana__caio'), res('R1', true, { uids: ['ana', 'caio'] }), { merge: true });
+  b.set(doc(f, 'kozelPairs', 'bia__duda'), res('R1', false, { uids: ['bia', 'duda'] }), { merge: true });
+  await assertSucceeds(b.commit());
+});
+// 2) recarregar/repetir não duplica: a mesa já está em gameOver
+await t('repetir o resultado com a mesa já encerrada é recusado', async () => {
+  const f = db('ana');
+  await assertFails(setDoc(doc(f, 'kozelPlayers', 'ana'), res('R1', true), { merge: true }));
+});
+// 3) somar sem a mesa acabar nesta mesma gravação
+await t('somar vitória sem encerrar a mesa é recusado', async () => {
+  await seedRoom('R2');
+  await assertFails(setDoc(doc(db('ana'), 'kozelPlayers', 'ana'), res('R2', true), { merge: true }));
+});
+// 4) inflar números
+await t('+5 vitórias de uma vez é recusado', async () => {
+  await seedRoom('R3');
+  const f = db('ana'); const b = writeBatch(f);
+  b.update(doc(f, 'kozelRooms', 'R3'), { 'game.phase': 'gameOver' });
+  b.set(doc(f, 'kozelPlayers', 'ana'), { ...res('R3', true), wins: increment(5) }, { merge: true });
+  await assertFails(b.commit());
+});
+await t('vitória e derrota na mesma partida é recusado', async () => {
+  await seedRoom('R4');
+  const f = db('ana'); const b = writeBatch(f);
+  b.update(doc(f, 'kozelRooms', 'R4'), { 'game.phase': 'gameOver' });
+  b.set(doc(f, 'kozelPlayers', 'ana'), { ...res('R4', true), losses: increment(1) }, { merge: true });
+  await assertFails(b.commit());
+});
+// 5) quem não está na mesa
+await t('quem não está na mesa não grava resultado', async () => {
+  await seedRoom('R5');
+  const f = db('intruso'); const b = writeBatch(f);
+  b.update(doc(f, 'kozelRooms', 'R5'), { 'game.phase': 'gameOver' });
+  b.set(doc(f, 'kozelPlayers', 'intruso'), res('R5', true), { merge: true });
+  await assertFails(b.commit());
+});
+await t('membro não grava resultado para alguém de fora da mesa', async () => {
+  await seedRoom('R6');
+  const f = db('ana'); const b = writeBatch(f);
+  b.update(doc(f, 'kozelRooms', 'R6'), { 'game.phase': 'gameOver' });
+  b.set(doc(f, 'kozelPlayers', 'amigo'), res('R6', true), { merge: true });
+  await assertFails(b.commit());
+});
+await t('mesa que não existe é recusada', async () => {
+  await assertFails(setDoc(doc(db('ana'), 'kozelPlayers', 'ana'), res('NAO_EXISTE', true), { merge: true }));
+});
+// 6) leitura e exclusão (DOM-02)
+await t('ranking é lido por quem está logado', async () => {
+  await assertSucceeds(getDoc(doc(db('zé'), 'kozelPlayers', 'ana')));
+});
+await t('ranking não é lido sem login', async () => {
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'kozelPlayers', 'ana')));
+});
+await t('cada um apaga o próprio ranking', async () => {
+  await assertSucceeds(deleteDoc(doc(db('bia'), 'kozelPlayers', 'bia')));
+  await assertSucceeds(deleteDoc(doc(db('bia'), 'kozelRealPlayers', 'bia')));
+});
+await t('ninguém apaga o ranking dos outros', async () => {
+  await assertFails(deleteDoc(doc(db('bia'), 'kozelPlayers', 'ana')));
+});
+await t('duplas: só quem é da dupla apaga', async () => {
+  await assertFails(deleteDoc(doc(db('bia'), 'kozelPairs', 'ana__caio')));
+  await assertSucceeds(deleteDoc(doc(db('caio'), 'kozelPairs', 'ana__caio')));
+});
+// 7) segunda partida na mesma mesa (revanche) volta a valer
+await t('revanche: nova partida na mesma mesa soma de novo', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'kozelRooms', 'R1'), { game: { phase: 'playing' } }, { merge: true });
+  });
+  const f = db('caio'); const b = writeBatch(f);
+  b.update(doc(f, 'kozelRooms', 'R1'), { 'game.phase': 'gameOver' });
+  b.set(doc(f, 'kozelPlayers', 'ana'), res('R1', false), { merge: true });
+  await assertSucceeds(b.commit());
+});
+
+await env.cleanup();
+console.log(`\n${pass} PASS, ${fail} FAIL`);
+process.exit(fail ? 1 : 0);

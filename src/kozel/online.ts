@@ -96,6 +96,7 @@ export async function quitGame(code: string, uid: string, name: string): Promise
   await updateDoc(roomRef(code), {
     [`quit.${uid}`]: true,
     [`seen.${uid}`]: 0,
+    botTouched: true, // cadeira passa a jogar no automático: não vale para o ranking de duplas reais
     notice: { text: `${name} desistiu da partida`, at: Date.now() },
   });
 }
@@ -309,7 +310,15 @@ const PLAYERS = 'kozelPlayers';
 const PAIRS = 'kozelPairs';
 
 /** Chamado dentro da mesma transação da jogada que encerrou o jogo — grava uma vez só. */
-function recordGameOver(tx: Transaction, before: GameState, after: GameState) {
+const REAL = 'kozelRealPlayers';
+
+/**
+ * Grava o fim do raio nos rankings, DENTRO da mesma transação que muda a mesa para
+ * "gameOver" (QA DOM-01): as regras do Firestore só aceitam +1 jogo por jogador e
+ * conferem na mesa (lastRoom) que a partida acabou nesta mesma gravação e que quem
+ * grava está na mesa — então recarregar/reconectar não duplica e ninguém soma à toa.
+ */
+function recordGameOver(tx: Transaction, before: GameState, after: GameState, code: string, botTouched: boolean) {
   if (before.phase === 'gameOver' || after.phase !== 'gameOver' || after.winnerSide === null) return;
   const win = after.winnerSide;
   const lambreta = after.scores.every((v, i) => i === win || v === 0);
@@ -331,10 +340,36 @@ function recordGameOver(tx: Transaction, before: GameState, after: GameState) {
         lambretasDadas: increment(won && lambreta ? 1 : 0),
         lambretasLevadas: increment(!won && lambreta ? 1 : 0),
         updatedAt: now,
+        lastRoom: code,
       },
       { merge: true },
     );
   });
+
+  // FEATURE-01: Ranking — Duplas Reais (2X2 com 4 pessoas, sem bot em nenhum momento)
+  const allHuman = after.players.length === 4 && after.players.every((p) => !isBot(p.uid));
+  const distinct = new Set(after.players.map((p) => p.uid)).size === 4;
+  if (after.settings.teams && allHuman && distinct && !botTouched) {
+    after.players.forEach((p, seat) => {
+      const won = side(seat) === win;
+      tx.set(
+        doc(db, REAL, p.uid),
+        {
+          name: p.name,
+          avatar: p.avatar ?? '',
+          photo: p.photo ?? '',
+          games: increment(1),
+          wins: increment(won ? 1 : 0),
+          losses: increment(won ? 0 : 1),
+          lambretasDadas: increment(won && lambreta ? 1 : 0),
+          lambretasLevadas: increment(!won && lambreta ? 1 : 0),
+          updatedAt: now,
+          lastRoom: code,
+        },
+        { merge: true },
+      );
+    });
+  }
 
   if (after.settings.teams) {
     [0, 1].forEach((t) => {
@@ -355,6 +390,7 @@ function recordGameOver(tx: Transaction, before: GameState, after: GameState) {
           lambretasDadas: increment(won && lambreta ? 1 : 0),
           lambretasLevadas: increment(!won && lambreta ? 1 : 0),
           updatedAt: now,
+          lastRoom: code,
         },
         { merge: true },
       );
@@ -375,7 +411,9 @@ export interface RankRow {
 }
 
 export type RankKind = 'pairs' | 'winners' | 'losers' | 'games';
-export type RankMode = 'online' | 'bots' | 'curso';
+export type RankMode = 'online' | 'bots' | 'curso' | 'reais';
+/** Dia em que o Ranking — Duplas Reais começou a contar (FEATURE-01). */
+export const REAL_RANK_SINCE = '25/12/2026';
 
 // kozelCourse/{uid}: quem concluiu o Curso Dominó (data da 1ª vez e quantas vezes fez)
 const COURSE = 'kozelCourse';
@@ -434,7 +472,7 @@ export async function recordBotGame(uid: string, p: { name: string; avatar: stri
 }
 
 export async function fetchRanking(kind: RankKind, max = 30, mode: RankMode = 'online'): Promise<RankRow[]> {
-  const coll = mode === 'bots' ? BOT_PLAYERS : kind === 'pairs' ? PAIRS : PLAYERS;
+  const coll = mode === 'bots' ? BOT_PLAYERS : mode === 'reais' ? REAL : kind === 'pairs' ? PAIRS : PLAYERS;
   const field = kind === 'losers' ? 'losses' : kind === 'games' ? 'games' : 'wins';
   const snap = await getDocs(query(collection(db, coll), orderBy(field, 'desc'), limit(max)));
   return snap.docs
@@ -466,7 +504,7 @@ export async function sendAction(code: string, uid: string, action: Action): Pro
       if (room.game.phase !== 'roundEnd') return; // outro jogador já avançou
     }
     const game = applyAction(room.game, seat, action);
-    recordGameOver(tx, room.game, game);
+    recordGameOver(tx, room.game, game, code, !!(room as any).botTouched);
     tx.update(roomRef(code), { game, turnStartedAt: Date.now() });
   });
 }
@@ -489,8 +527,10 @@ export async function sendTimeout(code: string, moveNo: number): Promise<void> {
     if (waited < (away ? 1500 : TURN_SECONDS * 1000)) return;
     // decisão dos 5 dobres sem resposta → joga assim; senão, jogada automática
     const game = offerSeat >= 0 ? applyAction(g, offerSeat, { type: 'keep' }) : applyAction(g, g.turn, autoAction(g));
-    recordGameOver(tx, g, game);
-    tx.update(roomRef(code), { game, turnStartedAt: Date.now() });
+    // jogada feita pelo automático por alguém que saiu da mesa = robô na cadeira
+    const touched = !!(room as any).botTouched || away;
+    recordGameOver(tx, g, game, code, touched);
+    tx.update(roomRef(code), away ? { game, turnStartedAt: Date.now(), botTouched: true } : { game, turnStartedAt: Date.now() });
   });
 }
 
@@ -533,7 +573,7 @@ export async function voteRematch(code: string, uid: string, yes: boolean): Prom
     const me = room.players.find((p) => p.uid === uid);
     if (humans.every((p) => votes[p.uid] === 'yes')) {
       const game = createGame(room.players, { teams: room.teams, target: room.target });
-      tx.update(roomRef(code), { game, turnStartedAt: Date.now(), bubbles: {}, rematchVotes: {}, quit: {}, notice: { text: 'Revanche! Bora pro próximo raio 🔥', at: Date.now() } });
+      tx.update(roomRef(code), { game, turnStartedAt: Date.now(), bubbles: {}, rematchVotes: {}, quit: {}, botTouched: false, notice: { text: 'Revanche! Bora pro próximo raio 🔥', at: Date.now() } });
       return;
     }
     tx.update(roomRef(code), {
@@ -622,8 +662,24 @@ export function watchLiveRooms(cb: (r: Room[]) => void, onErr: (e: Error) => voi
   );
 }
 
-/** Excluir conta: apaga tudo o que é só desta pessoa (perfil, ranking contra bots, curso, estatísticas). */
+/**
+ * Excluir conta: apaga tudo o que é só desta pessoa (perfil, rankings individuais, curso).
+ * QA DOM-02: tenta de novo uma vez e, se algo continuar falhando, avisa (não finge sucesso).
+ * Pode ser chamada de novo com segurança (apagar o que já não existe não dá erro).
+ */
 export async function deleteMyData(uid: string): Promise<void> {
-  const refs = ['kozelUsers', 'kozelBotPlayers', 'kozelCourse', 'kozelPlayers'].map((c) => doc(db, c, uid));
-  await Promise.all(refs.map((r) => deleteDoc(r).catch(() => {})));
+  const colls = ['kozelUsers', 'kozelBotPlayers', 'kozelCourse', 'kozelPlayers', 'kozelRealPlayers'];
+  const fail: string[] = [];
+  for (const c of colls) {
+    try {
+      await deleteDoc(doc(db, c, uid));
+    } catch {
+      try {
+        await deleteDoc(doc(db, c, uid));
+      } catch {
+        fail.push(c);
+      }
+    }
+  }
+  if (fail.length) throw new Error('Não consegui apagar todos os seus dados agora (sem conexão?). Nada foi perdido; tente excluir de novo.');
 }

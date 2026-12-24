@@ -147,7 +147,11 @@ export default function App() {
     const info = () => ({ name, avatar: avatar || 'a1', photo: photo || '', google: !!google, email: google?.email ?? '', platform });
     trackUser(uid, info(), !trackedOpen.current).catch(() => {});
     trackedOpen.current = true;
-    const id = setInterval(() => trackUser(uid, info(), false).catch(() => {}), 60_000);
+    // QA DOM-09: a cada 3 min e só com o app na tela (antes: todo minuto, mesmo em segundo plano)
+    const id = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      trackUser(uid, info(), false).catch(() => {});
+    }, 180_000);
     return () => clearInterval(id);
   }, [uid, profileLoaded, name, avatar, photo, google?.email]);
   // conta partida online iniciada (uma vez por mesa)
@@ -304,7 +308,7 @@ export default function App() {
   }, [room?.game?.moveNo, room?.game?.phase, driverUid, tick, uid]);
 
   // avisos para a mesa: saiu (automático) / voltou / desistiu
-  const [toast, setToast] = useState<{ text: string; at: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; at: number; global?: boolean } | null>(null);
   const [confirmQuit, setConfirmQuit] = useState(false);
   const awayPrev = useRef<Record<string, boolean>>({});
   useEffect(() => {
@@ -521,7 +525,7 @@ export default function App() {
         />
       )}
       {(!room || !room.game || room.status === 'lobby') && <ExitApp />}
-      {toast && code && playing && (
+      {toast && ((code && playing) || toast.global) && (
         <View style={rs.toastWrap} pointerEvents="none">
           <View style={rs.toast}>
             <Text style={rs.toastTxt}>{toast.text}</Text>
@@ -542,10 +546,12 @@ export default function App() {
                 onPress={() => {
                   setConfirmDelete(false);
                   run(async () => {
+                    // 1º apaga os dados (precisa estar logado), depois a conta; erro aparece na tela
                     if (uid) await deleteMyData(uid);
                     await deleteAccount();
                     setChoice(null);
                     saveLoginChoice(null);
+                    setToast({ text: '✅ Conta e dados excluídos.', at: Date.now(), global: true });
                   });
                 }}
               >

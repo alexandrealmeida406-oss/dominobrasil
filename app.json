@@ -23,7 +23,13 @@
       "predictiveBackGestureEnabled": false,
       "package": "br.com.clubedomino.app",
       "blockedPermissions": [
-        "com.google.android.gms.permission.AD_ID"
+        "com.google.android.gms.permission.AD_ID",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.ACCESS_ADSERVICES_AD_ID",
+        "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+        "android.permission.ACCESS_ADSERVICES_TOPICS"
       ]
     },
     "web": {
@@ -47,7 +53,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Escolha uma foto para o seu perfil no Clube do Dominó."
+          "photosPermission": "Escolha uma foto para o seu perfil no Clube do Dominó.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       "expo-screen-orientation",

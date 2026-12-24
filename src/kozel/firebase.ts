@@ -133,17 +133,40 @@ export async function signOutGoogle(): Promise<void> {
   await FirebaseAuth.signInAnonymously(auth);
 }
 
-/** Exclui a conta de login (se o Google pedir login recente, ao menos sai da conta) e volta como visitante. */
+/** Reautentica com o Google (o Firebase exige login recente para excluir a conta). */
+async function reauthGoogle(u: FirebaseAuth.User): Promise<void> {
+  if (Platform.OS === 'web') {
+    const provider = new FirebaseAuth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account', login_hint: u.email ?? '' });
+    await (FirebaseAuth as any).reauthenticateWithPopup(u, provider);
+    return;
+  }
+  const idToken = await nativeGoogleIdToken();
+  if (!idToken) throw new Error('Exclusão cancelada: é preciso confirmar a conta Google.');
+  await FirebaseAuth.reauthenticateWithCredential(u, FirebaseAuth.GoogleAuthProvider.credential(idToken));
+}
+
+/**
+ * Exclui a conta de login (QA DOM-02). Se o Google pedir login recente, pede a confirmação
+ * da conta e tenta de novo. Só volta como visitante quando a exclusão deu certo; se falhar,
+ * lança um erro claro (nada de fingir sucesso).
+ */
 export async function deleteAccount(): Promise<void> {
   const u = auth.currentUser;
-  try {
-    if (u) await FirebaseAuth.deleteUser(u);
-  } catch {
-    // ex.: auth/requires-recent-login — os dados já foram apagados; só sai da conta
+  if (u) {
+    try {
+      await FirebaseAuth.deleteUser(u);
+    } catch (e: any) {
+      if (e?.code !== 'auth/requires-recent-login') throw new Error('Não consegui excluir a conta (' + (e?.code ?? e?.message ?? 'erro') + '). Tente de novo.');
+      try {
+        await reauthGoogle(u);
+        await FirebaseAuth.deleteUser(u);
+      } catch (e2: any) {
+        throw new Error(e2?.message?.startsWith('Exclusão') ? e2.message : 'Não consegui confirmar a conta Google para excluir. Tente de novo.');
+      }
+    }
   }
-  try {
-    await nativeGoogleSignOut();
-  } catch {}
+  await nativeGoogleSignOut().catch(() => {});
   await FirebaseAuth.signOut(auth).catch(() => {});
   await FirebaseAuth.signInAnonymously(auth);
 }

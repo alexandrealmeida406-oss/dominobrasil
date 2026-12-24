@@ -6,7 +6,7 @@ import FaceAvatar from '../components/avatars';
 import { AdminUser, isAway, Room, watchLiveRooms, watchUsers } from '../online';
 import { isBot } from '../engine';
 
-const ONLINE_MS = 2.5 * 60_000; // app aberto (o app avisa a cada minuto)
+const ONLINE_MS = 7 * 60_000; // app aberto (o app avisa a cada 3 minutos)
 
 function ago(t?: number, now = Date.now()): string {
   if (!t) return '—';
