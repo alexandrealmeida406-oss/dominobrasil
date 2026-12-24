@@ -22,6 +22,17 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "br.com.clubedomino.app",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "clubedodomino.com.br", "pathPrefix": "/mesa/" },
+            { "scheme": "https", "host": "www.clubedodomino.com.br", "pathPrefix": "/mesa/" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "blockedPermissions": [
         "com.google.android.gms.permission.AD_ID",
         "android.permission.RECORD_AUDIO",

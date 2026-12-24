@@ -6,6 +6,8 @@ import ClubLogo from '../components/ClubLogo';
 import { autoSafariHandoff, completeSafariHandoff } from '../firebase';
 
 export default function SafariLoginScreen({ code, onSkip }: { code: string; onSkip: () => void }) {
+  // aberto pelo app Android (plano B do login): a aba fecha sozinha quando o login chega
+  const fromApp = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('de') === 'app';
   const { width: W, height: H } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -55,7 +57,11 @@ export default function SafariLoginScreen({ code, onSkip }: { code: string; onSk
           ) : done ? (
             <>
               <Text style={styles.title}>Pronto! ✅</Text>
-              <Text style={styles.sub}>Toque em <Text style={{ fontWeight: '900', color: '#ffe38a' }}>◀ Clube do Dominó</Text>, no alto à esquerda da tela, para voltar ao jogo — você já vai estar logado.</Text>
+              {fromApp ? (
+                <Text style={styles.sub}>Voltando para o jogo… se esta tela não fechar sozinha, toque no X lá em cima — você já vai estar logado.</Text>
+              ) : (
+                <Text style={styles.sub}>Toque em <Text style={{ fontWeight: '900', color: '#ffe38a' }}>◀ Clube do Dominó</Text>, no alto à esquerda da tela, para voltar ao jogo — você já vai estar logado.</Text>
+              )}
             </>
           ) : (
             <>

@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi também no Android novo (tela cheia)
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as NavigationBar from 'expo-navigation-bar';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, completeRedirectLogin, REDIRECT_NONE, handoffCodeFromUrl, isGoogleUser, resumeSafariHandoff, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import SafariLoginScreen from './src/kozel/screens/SafariLoginScreen';
 import SafariOffer from './src/kozel/components/SafariOffer';
@@ -54,6 +54,13 @@ import { loadTexts } from './src/kozel/texts';
 import ExitApp from './src/kozel/components/ExitApp';
 import { initAds } from './src/kozel/ads';
 
+/** Código da mesa num link de convite: /?mesa=ABCDE ou /mesa/ABCDE. */
+function inviteFromUrl(url: string): string | null {
+  const m = url.match(/[?&]mesa=([A-Za-z0-9]{5})/) || url.match(/\/mesa\/([A-Za-z0-9]{5})/);
+  return m ? m[1].toUpperCase() : null;
+}
+const tabId = Math.random().toString(36).slice(2);
+
 export default function App() {
   // Safari aberto pelo atalho do iPhone para entrar com Google (antes de tudo)
   const [handoff, setHandoff] = useState<string | null>(() => handoffCodeFromUrl());
@@ -61,11 +68,51 @@ export default function App() {
   const [google, setGoogle] = useState<{ name: string; email: string; photo: string } | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
   // convite do WhatsApp: clubedodomino.com.br/?mesa=ABCDE leva direto para a mesa
+  // (também clubedodomino.com.br/mesa/ABCDE, que no Android abre direto no app instalado)
   const [invite, setInvite] = useState<string | null>(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
-    const c = new URLSearchParams(window.location.search).get('mesa');
-    return c ? c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) : null;
+    return inviteFromUrl(window.location.href);
   });
+  // app instalado: link do convite abre o app (frio ou já aberto) e entra na mesa
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    Linking.getInitialURL().then((u) => {
+      const c = u ? inviteFromUrl(u) : null;
+      if (c) setInvite(c);
+    });
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      const c = inviteFromUrl(url);
+      if (c) setInvite(c);
+    });
+    return () => sub.remove();
+  }, []);
+  // site: se o jogo já está aberto em outra aba, o convite vai para ela e esta aba avisa
+  const [otherTab, setOtherTab] = useState<string | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof BroadcastChannel === 'undefined') return;
+    const ch = new BroadcastChannel('clube-convite');
+    const mine = invite;
+    ch.onmessage = (ev) => {
+      const m = ev.data || {};
+      // só a aba que está livre (fora de uma mesa) pega o convite
+      if (m.t === 'convite' && m.code && m.from !== tabId && !codeRef.current) {
+        setInvite(m.code); // a aba antiga entra na mesa
+        ch.postMessage({ t: 'peguei', to: m.from });
+      }
+      if (m.t === 'peguei' && m.to === tabId) {
+        setInvite(null); // a outra aba já entrou na mesa
+        setOtherTab(mine);
+      }
+    };
+    if (mine) ch.postMessage({ t: 'convite', code: mine, from: tabId });
+    // app instalado pelo Chrome (Android/PC): o link abre na janela que já estava aberta
+    const lq = (window as any).launchQueue;
+    lq?.setConsumer?.((p: any) => {
+      const c = p?.targetURL ? inviteFromUrl(String(p.targetURL)) : null;
+      if (c) setInvite(c);
+    });
+    return () => ch.close();
+  }, []);
   // tela de entrada (Google ou visitante) antes do jogo; só no site, onde o Google funciona
   const [choice, setChoice] = useState<LoginChoice | null | undefined>(undefined);
   useEffect(() => {
@@ -75,6 +122,8 @@ export default function App() {
   const [avatar, setAvatar] = useState('');
   const [photo, setPhoto] = useState('');
   const [code, setCode] = useState<string | null>(null);
+  const codeRef = useRef<string | null>(null);
+  codeRef.current = code;
   const [room, setRoom] = useState<Room | null>(null);
   const [local, setLocal] = useState<RoomOptions | null>(null); // partida contra bots
   const [course, setCourse] = useState<{ name: string; avatar: string; photo?: string } | null>(null); // Curso Dominó
@@ -212,7 +261,7 @@ export default function App() {
     if (name.trim().length < 2) return; // sem apelido: o código fica preenchido na tela inicial
     const c = invite;
     setInvite(null);
-    if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.history.replaceState(null, '', '/');
     run(async () => {
       await joinRoom(c, { uid, name, avatar, photo });
       setCode(c);
@@ -455,6 +504,25 @@ export default function App() {
   }
 
   // contra bots funciona mesmo sem internet / sem login
+  if (otherTab)
+    return (
+      <View style={[rs.bg, { backgroundColor: '#04212c' }]}>
+        <StatusBar hidden />
+        <View style={rs.box}>
+          <Text style={rs.title}>Mesa {otherTab} aberta 👍</Text>
+          <Text style={rs.txt}>O Clube do Dominó já estava aberto em outra aba, e a mesa abriu lá. Pode fechar esta aba.</Text>
+          <Pressable
+            onPress={() => {
+              setInvite(otherTab);
+              setOtherTab(null);
+            }}
+            style={[rs.btn, { marginTop: 16 }]}
+          >
+            <Text style={rs.btnTxt}>Jogar nesta aba</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
   if (admin && isAdmin)
     return (
       <>

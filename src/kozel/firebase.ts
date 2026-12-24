@@ -7,6 +7,8 @@ import { initializeFirestore, getFirestore, Firestore, doc, setDoc, updateDoc, d
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { firebaseConfig } from './firebaseConfig';
+import * as ExpoCrypto from 'expo-crypto';
+import * as WebBrowser from 'expo-web-browser';
 import { nativeGoogleAvailable, nativeGoogleIdToken, nativeGoogleSignOut } from './googleNative';
 
 const firstInit = getApps().length === 0;
@@ -108,7 +110,7 @@ export function handoffCodeFromUrl(): string | null {
 
 function randomCode(): string {
   const a = new Uint8Array(24); // 24 letras: a regra do Firestore exige 20+
-  crypto.getRandomValues(a);
+  ExpoCrypto.getRandomValues(a); // funciona no site e no app instalado
   return Array.from(a, (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[b % 56]).join('');
 }
 
@@ -169,6 +171,51 @@ async function signInViaSafari(onWaiting?: (msg: string) => void): Promise<Fireb
     );
   });
   return finishHandoff(code, idToken);
+}
+
+/** App instalado (plano B): abre o site numa aba do navegador, entra com Google lá e volta logado. */
+async function signInViaBrowser(): Promise<FirebaseAuth.User> {
+  const me = await ensureSignedIn();
+  const code = randomCode();
+  const ref = doc(db, 'kozelLogin', code);
+  try {
+    await setDoc(ref, { owner: me.uid, createdAt: Date.now() });
+  } catch (e: any) {
+    throw new Error(`Não consegui preparar o login (etapa 1: ${e?.code ?? e?.message}). Tente de novo.`);
+  }
+  let stop = () => {};
+  const got = new Promise<string>((resolve, reject) => {
+    stop = onSnapshot(
+      ref,
+      (snap) => {
+        const t = snap.data()?.idToken;
+        if (t) resolve(t);
+      },
+      (e: any) => reject(new Error(`Não consegui receber o login (etapa 2: ${e?.code ?? e?.message}). Tente de novo.`)),
+    );
+  });
+  // quando o login chega, fecha a aba do navegador sozinho e volta para o jogo
+  got.then(() => WebBrowser.dismissBrowser()).catch(() => {});
+  const closed = WebBrowser.openBrowserAsync(`https://clubedodomino.com.br/?entrar=${code}&de=app`, {
+    showTitle: false,
+    enableBarCollapsing: true,
+  }).then(async () => {
+    // a pessoa fechou a aba: dá um instante para o bilhete chegar; senão, cancelou
+    const snap = await getDoc(ref).catch(() => null);
+    const t = snap?.data()?.idToken;
+    if (t) return t as string;
+    await new Promise((r) => setTimeout(r, 1500));
+    const again = await getDoc(ref).catch(() => null);
+    const t2 = again?.data()?.idToken;
+    if (t2) return t2 as string;
+    throw new Error('Login cancelado.');
+  });
+  try {
+    const idToken = await Promise.race([got, closed]);
+    return await finishHandoff(code, idToken);
+  } finally {
+    stop();
+  }
 }
 
 const HANDOFF_KEY = 'clube.loginSafari';
@@ -359,7 +406,11 @@ async function signInWithGoogleNative(): Promise<FirebaseAuth.User> {
   try {
     idToken = await nativeGoogleIdToken();
   } catch (e: any) {
-    throw new Error('Não consegui abrir o login do Google (' + (e?.message ?? e?.code ?? 'erro') + ')');
+    // plano B: se a tela de contas do celular falhar (ex.: DEVELOPER_ERROR da assinatura),
+    // entra pelo navegador e volta logado — não depende do cadastro da chave no Google
+    const msg = String(e?.message ?? e?.code ?? '');
+    if (/cancel/i.test(msg) || e?.code === 'SIGN_IN_CANCELLED' || e?.code === '12501') throw new Error('Login cancelado.');
+    return signInViaBrowser();
   }
   if (!idToken) throw new Error('Login cancelado.');
   const cred = FirebaseAuth.GoogleAuthProvider.credential(idToken);

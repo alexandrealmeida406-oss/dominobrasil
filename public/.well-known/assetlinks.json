@@ -1,0 +1,15 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.clubedomino.app",
+      "sha256_cert_fingerprints": [
+        "23:37:5A:D8:49:BF:E7:02:01:3E:80:67:E0:CA:D2:01:83:AF:7C:AB:B3:E1:84:C3:96:CF:13:FE:15:C7:E1:F4",
+        "B3:1A:A3:2C:34:8A:70:5B:7D:34:21:07:B1:E5:15:AE:3D:B8:58:F8:DA:18:26:2D:30:30:36:6B:E4:04:BB:9C",
+        "07:FB:C6:9D:27:E8:BC:B9:A9:BB:A7:60:14:34:BA:7F:9B:60:B6:41:97:B2:20:47:6F:49:F2:E7:31:1E:CE:09",
+        "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C"
+      ]
+    }
+  }
+]
