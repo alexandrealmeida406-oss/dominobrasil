@@ -42,9 +42,10 @@ await t('fim de partida válido grava os 4 jogadores, duplas reais e duplas', as
   await assertSucceeds(b.commit());
 });
 // 2) recarregar/repetir não duplica: a mesa já está em gameOver
-await t('repetir o resultado com a mesa já encerrada é recusado', async () => {
+await t('repetir o resultado com a mesa já encerrada é recusado' + (STRICT ? '' : ' (Duplas Reais; no ranking geral só nas definitivas)'), async () => {
   const f = db('ana');
-  await assertFails(setDoc(doc(f, 'kozelPlayers', 'ana'), res('R1', true), { merge: true }));
+  await assertFails(setDoc(doc(f, 'kozelRealPlayers', 'ana'), res('R1', true), { merge: true }));
+  if (STRICT) await assertFails(setDoc(doc(f, 'kozelPlayers', 'ana'), res('R1', true), { merge: true }));
 });
 // 3) somar sem a mesa acabar nesta mesma gravação
 await t('somar vitória sem encerrar a mesa é recusado', async () => {
