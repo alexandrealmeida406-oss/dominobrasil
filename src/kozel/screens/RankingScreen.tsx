@@ -214,7 +214,9 @@ export default function RankingScreen({
           ListHeaderComponent={
             mode === "reais" ? (
               <Text style={[styles.sub, { textAlign: "center", marginVertical: 4 }]}>
-                👥 Só 2X2 com 4 pessoas de verdade, sem bot · desde {REAL_RANK_SINCE}
+                {tab === "pairs"
+                  ? "🤝 Todas as duplas do 2X2 online (histórico completo)"
+                  : `👥 Só 2X2 com 4 pessoas de verdade, sem bot · desde ${REAL_RANK_SINCE}`}
               </Text>
             ) : undefined
           }
