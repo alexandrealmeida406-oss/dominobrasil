@@ -119,7 +119,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           </Pressable>
           <View style={{ marginLeft: 10 }}>
             <Text style={styles.fieldLbl}>Apelido</Text>
-            <TextInput value={name} onChangeText={setName} placeholder="Seu nome" placeholderTextColor="#9a8fb0" style={[styles.input, narrow && styles.inputNarrow]} maxLength={14} />
+            <TextInput disableFullscreenUI value={name} onChangeText={setName} placeholder="Seu nome" placeholderTextColor="#9a8fb0" style={[styles.input, narrow && styles.inputNarrow]} maxLength={14} />
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, marginHorizontal: 6 }}>
@@ -152,6 +152,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <TextInput
+            disableFullscreenUI // Android deitado: não abre o teclado em tela cheia
             value={code}
             onChangeText={setCode} // sem mexer no texto enquanto digita (o teclado do iPhone se perdia)
             autoCorrect={false}
