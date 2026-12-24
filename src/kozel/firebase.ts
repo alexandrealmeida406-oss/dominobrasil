@@ -10,7 +10,12 @@ import { firebaseConfig } from './firebaseConfig';
 import { nativeGoogleAvailable, nativeGoogleIdToken, nativeGoogleSignOut } from './googleNative';
 
 const firstInit = getApps().length === 0;
-export const app = firstInit ? initializeApp(firebaseConfig) : getApp();
+// No site, o login com Google passa pelo nosso próprio domínio (o worker repassa /__/auth para o
+// Firebase). Isso evita o bloqueio do iPhone ("missing initial state") e mostra clubedodomino.com.br.
+const OWN_HOSTS = ['clubedodomino.com.br', 'www.clubedodomino.com.br', 'domino.bolaocopa.com'];
+const ownHost = Platform.OS === 'web' && typeof window !== 'undefined' && OWN_HOSTS.includes(window.location.hostname) ? window.location.hostname : null;
+const config = ownHost ? { ...firebaseConfig, authDomain: ownHost } : firebaseConfig;
+export const app = firstInit ? initializeApp(config) : getApp();
 
 // login salvo no celular: o jogador continua sendo o mesmo ao reabrir o app
 // (necessário para o ranking guardar o histórico de cada um)
