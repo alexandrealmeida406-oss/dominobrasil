@@ -42,11 +42,56 @@ service cloud.firestore {
         && d.wins + d.losses == old('wins') + old('losses') + 1
         && step('lambretasDadas') && step('lambretasLevadas');
     }
+
+    // ---------- Visitante → conta Google (soma de UID para UID, uma vez) ----------
+    function mergeDoc(m) { return /databases/$(database)/documents/kozelMerge/$(m); }
+    function mergeTurnsUsed(m) {
+      return !get(mergeDoc(m)).data.get('used', false)
+        && getAfter(mergeDoc(m)).data.get('used', false) == true
+        && getAfter(mergeDoc(m)).data.to == request.auth.uid;
+    }
+    // grava a soma no registro da conta Google: números = os de antes + exatamente os do visitante
+    function mergeSums(coll, m) {
+      let d = request.resource.data;
+      let src = get(/databases/$(database)/documents/$(coll)/$(m)).data;
+      return d.games == old('games') + src.get('games', 0)
+        && d.wins == old('wins') + src.get('wins', 0)
+        && d.losses == old('losses') + src.get('losses', 0)
+        && d.get('lambretasDadas', 0) == old('lambretasDadas') + src.get('lambretasDadas', 0)
+        && d.get('lambretasLevadas', 0) == old('lambretasLevadas') + src.get('lambretasLevadas', 0);
+    }
+    function mergeWrite(coll, uid) {
+      return request.auth != null && request.auth.uid == uid
+        && 'mergeFrom' in request.resource.data && request.resource.data.mergeFrom is string
+        && request.resource.data.mergeFrom != uid
+        && (resource == null || resource.data.get('mergeFrom', '') != request.resource.data.mergeFrom)
+        && exists(mergeDoc(request.resource.data.mergeFrom))
+        && get(mergeDoc(request.resource.data.mergeFrom)).data.code == request.resource.data.get('mergeCode', '')
+        && mergeTurnsUsed(request.resource.data.mergeFrom)
+        && exists(/databases/$(database)/documents/$(coll)/$(request.resource.data.mergeFrom))
+        && !existsAfter(/databases/$(database)/documents/$(coll)/$(request.resource.data.mergeFrom))
+        && mergeSums(coll, request.resource.data.mergeFrom);
+    }
+    // apaga o registro do visitante na mesma gravação da soma
+    function mergeDelete(m) {
+      return request.auth != null && exists(mergeDoc(m)) && mergeTurnsUsed(m);
+    }
+    match /kozelMerge/{m} {
+      allow create: if request.auth != null && request.auth.uid == m
+        && request.resource.data.keys().hasOnly(['code', 'createdAt']) && request.resource.data.code is string
+        && request.resource.data.code.size() >= 20;
+      allow read, delete: if request.auth != null && request.auth.uid == m;
+      allow update: if request.auth != null && !resource.data.get('used', false)
+        && request.time.toMillis() - resource.data.createdAt < 15 * 60 * 1000
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'to'])
+        && request.resource.data.used == true && request.resource.data.to == request.auth.uid
+        && request.auth.uid != m;
+    }
     // Ranking individual: todos leem; resultado só por partida válida; cada um pode apagar o seu
     match /kozelPlayers/{uid} {
       allow read: if request.auth != null;
-      allow create, update: if legitResult() && uid in roomAfter(request.resource.data).data.playerUids;
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if mergeWrite('kozelPlayers', uid) || legitResult() && uid in roomAfter(request.resource.data).data.playerUids;
+      allow delete: if request.auth != null && request.auth.uid == uid || mergeDelete(uid);
     }
     // Ranking — Duplas Reais (2X2 só com 4 pessoas, sem bot): mesmas travas
     function isAdmin() {
@@ -56,8 +101,8 @@ service cloud.firestore {
     match /kozelRealPlayers/{uid} {
       allow read: if request.auth != null;
       // isAdmin: importação única das partidas antigas (painel do administrador)
-      allow create, update: if isAdmin() || legitResult() && uid in roomAfter(request.resource.data).data.playerUids;
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if mergeWrite('kozelRealPlayers', uid) || isAdmin() || legitResult() && uid in roomAfter(request.resource.data).data.playerUids;
+      allow delete: if request.auth != null && request.auth.uid == uid || mergeDelete(uid);
     }
     // Duplas Reais — duplas (só partidas 2X2 com 4 pessoas, sem bot): mesmas travas das duplas
     match /kozelRealPairs/{pair} {
@@ -73,11 +118,13 @@ service cloud.firestore {
     match /kozelBotPlayers/{uid} {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == uid;
+      allow delete: if mergeDelete(uid);
     }
     // Quem concluiu o Curso Dominó: todos leem; cada um grava só o próprio
     match /kozelCourse/{uid} {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == uid;
+      allow delete: if mergeDelete(uid);
     }
     match /kozelPairs/{pair} {
       allow read: if request.auth != null;

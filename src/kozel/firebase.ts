@@ -47,6 +47,20 @@ export async function ensureSignedIn(): Promise<FirebaseAuth.User> {
   return cred.user;
 }
 
+
+/**
+ * Visitante entrando numa conta Google que já existe: troca para a conta Google e soma nela o
+ * histórico do visitante (de UID para UID). Se a soma falhar, o login continua normalmente.
+ */
+async function switchToExistingGoogle(cred: FirebaseAuth.AuthCredential): Promise<FirebaseAuth.User> {
+  const guest = auth.currentUser?.isAnonymous ? auth.currentUser : null;
+  const { prepareGuestMerge, runGuestMerge } = await import('./mergeGuest');
+  const prep = guest ? await prepareGuestMerge(guest.uid).catch(() => null) : null;
+  const user = (await FirebaseAuth.signInWithCredential(auth, cred)).user;
+  if (prep) await runGuestMerge(prep, user.uid).catch(() => {});
+  return user;
+}
+
 // ---------- Login com Google ----------
 // No site (e no atalho da tela inicial do iPhone) abre a janelinha do Google.
 // Quem já jogava sem conta tem a conta "promovida": continua com o mesmo id,
@@ -109,6 +123,7 @@ async function finishWithGoogleIdToken(idToken: string): Promise<FirebaseAuth.Us
       return r.user;
     } catch (e: any) {
       if (e?.code !== 'auth/credential-already-in-use' && e?.code !== 'auth/email-already-in-use') throw e;
+      return switchToExistingGoogle(cred);
     }
   }
   return (await FirebaseAuth.signInWithCredential(auth, cred)).user;
@@ -300,7 +315,7 @@ export async function completeRedirectLogin(): Promise<FirebaseAuth.User | null>
     const code = e?.code ?? '';
     if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
       const cred = FirebaseAuth.GoogleAuthProvider.credentialFromError(e);
-      if (cred) return (await FirebaseAuth.signInWithCredential(auth, cred)).user;
+      if (cred) return switchToExistingGoogle(cred);
     }
     throw new Error(REDIRECT_NONE);
   }
@@ -331,7 +346,7 @@ export async function signInWithGoogle(onWaiting?: (msg: string) => void, opts?:
     if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
       // essa conta Google já jogou antes: entra nela (o histórico dela é o que vale)
       const cred = FirebaseAuth.GoogleAuthProvider.credentialFromError(e);
-      if (cred) return (await FirebaseAuth.signInWithCredential(auth, cred)).user;
+      if (cred) return switchToExistingGoogle(cred);
     }
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') throw new Error('Login cancelado.');
     if (code === 'auth/popup-blocked') throw new Error('O navegador bloqueou a janela do Google. Libere pop-ups e tente de novo.');
@@ -359,7 +374,8 @@ async function signInWithGoogleNative(): Promise<FirebaseAuth.User> {
     } catch (e: any) {
       const code = e?.code ?? '';
       if (code !== 'auth/credential-already-in-use' && code !== 'auth/email-already-in-use') throw e;
-      // essa conta Google já jogou antes: entra nela
+      // essa conta Google já jogou antes: entra nela e soma o histórico deste visitante
+      return switchToExistingGoogle(cred);
     }
   }
   return (await FirebaseAuth.signInWithCredential(auth, cred)).user;

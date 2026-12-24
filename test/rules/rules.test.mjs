@@ -160,6 +160,50 @@ await t('duplas reais: sem partida válida é recusado; marcador realPairsBackfi
   await assertSucceeds(setDoc(doc(adm, 'config', 'realPairsBackfill'), { at: 1 }));
 });
 
+// 12) visitante → conta Google: soma de UID para UID, uma vez, com bilhete
+async function seedMerge() {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const f = c.firestore();
+    await setDoc(doc(f, 'kozelPlayers', 'vis'), { name: 'Vis', games: 3, wins: 2, losses: 1, lambretasDadas: 1, lambretasLevadas: 0 });
+    await setDoc(doc(f, 'kozelPlayers', 'goo'), { name: 'Goo', games: 5, wins: 1, losses: 4, lambretasDadas: 0, lambretasLevadas: 1, lastRoom: 'R1' });
+    await setDoc(doc(f, 'kozelMerge', 'vis'), { code: 'CODIGOcodigoCODIGOcodigo', createdAt: Date.now() });
+  });
+}
+function mergeBatch(f, extra = {}, opts = {}) {
+  const b = writeBatch(f);
+  b.set(doc(f, 'kozelPlayers', 'goo'), { games: increment(3), wins: increment(2), losses: increment(1), lambretasDadas: increment(1), lambretasLevadas: increment(0), mergeFrom: 'vis', mergeCode: 'CODIGOcodigoCODIGOcodigo', ...extra }, { merge: true });
+  if (!opts.keepSource) b.delete(doc(f, 'kozelPlayers', 'vis'));
+  b.update(doc(f, 'kozelMerge', 'vis'), { used: true, to: 'goo' });
+  return b;
+}
+await t('merge: código errado é recusado', async () => {
+  await seedMerge();
+  await assertFails(mergeBatch(db('goo'), { mergeCode: 'errado' }).commit());
+});
+await t('merge: inflar números é recusado', async () => {
+  await assertFails(mergeBatch(db('goo'), { wins: increment(9) }).commit());
+});
+await t('merge: sem apagar o visitante é recusado (evita duplicar)', async () => {
+  await assertFails(mergeBatch(db('goo'), {}, { keepSource: true }).commit());
+});
+await t('merge: outra pessoa não apaga o registro do visitante', async () => {
+  await assertFails(deleteDoc(doc(db('ladrao'), 'kozelPlayers', 'vis')));
+});
+await t('merge válido soma exatamente e apaga o visitante', async () => {
+  await assertSucceeds(mergeBatch(db('goo')).commit());
+  const s2 = await getDoc(doc(db('goo'), 'kozelPlayers', 'goo'));
+  const x = s2.data();
+  if (!(x.games === 8 && x.wins === 3 && x.losses === 5)) throw new Error('soma errada ' + JSON.stringify(x));
+  const v = await getDoc(doc(db('goo'), 'kozelPlayers', 'vis'));
+  if (v.exists()) throw new Error('visitante não foi apagado');
+});
+await t('merge: repetir o mesmo bilhete é recusado', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'kozelPlayers', 'vis'), { name: 'Vis', games: 3, wins: 2, losses: 1 });
+  });
+  await assertFails(mergeBatch(db('goo')).commit());
+});
+
 await env.cleanup();
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);
