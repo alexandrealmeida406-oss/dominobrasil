@@ -372,7 +372,9 @@ export async function signInWithGoogle(onWaiting?: (msg: string) => void, opts?:
   if (!googleLoginAvailable) throw new Error('Login com Google ainda não está disponível no app. Use "Jogar sem conta".');
   if (Platform.OS !== 'web') return signInWithGoogleNative();
   // como no Bolão: login na própria tela; se o Google barrar, o app oferece o Safari ao voltar
-  if (isIosHomeScreenApp()) return opts?.viaSafari ? signInViaSafari(onWaiting) : signInViaRedirect();
+  // atalho do iPhone: o Google barra o login dentro do atalho ("navegador não seguro"),
+  // então vai direto pelo Safari (abre sozinho, entra e volta com ◀ Clube do Dominó)
+  if (isIosHomeScreenApp()) return signInViaSafari(onWaiting);
   const A = FirebaseAuth as any;
   const provider = new FirebaseAuth.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
