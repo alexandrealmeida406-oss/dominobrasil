@@ -2,7 +2,7 @@
 // cronômetro de jogada e balões (PASSOU / emoji / frase).
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { STICKERS } from '../stickers';
+import { PLEAD, STICKERS } from '../stickers';
 import Svg, { Circle } from 'react-native-svg';
 import FaceAvatar, { avatarById } from './avatars';
 import { RaioCross } from './Raio';
@@ -112,6 +112,16 @@ export function Plate({ team, name, score, target, width, me }: { team: 'A' | 'B
   );
 }
 
+/** Carinha 🥺 com as mãozinhas 🙏 juntas na frente (uma figurinha só). */
+export function PleadFace({ size }: { size: number }) {
+  return (
+    <View style={{ width: size * 1.25, height: size * 1.3, alignItems: 'center' }}>
+      <Text style={{ fontSize: size, lineHeight: size * 1.2 }}>🥺</Text>
+      <Text style={{ fontSize: size * 0.55, lineHeight: size * 0.6, position: 'absolute', bottom: 0 }}>🙏</Text>
+    </View>
+  );
+}
+
 export function Bubble({ text, kind }: { text: string; kind: 'pass' | 'emoji' | 'phrase' }) {
   if (kind === 'pass')
     return (
@@ -119,6 +129,14 @@ export function Bubble({ text, kind }: { text: string; kind: 'pass' | 'emoji' | 
       <View style={{ width: 190, alignItems: 'flex-start' }}>
         <View style={styles.passBox}>
           <Text style={styles.passTxt}>✋ PASSOU</Text>
+        </View>
+      </View>
+    );
+  if (text === PLEAD)
+    return (
+      <View style={{ width: 190, alignItems: 'flex-start' }}>
+        <View style={[styles.bubble, { paddingHorizontal: 6, paddingVertical: 2 }]}>
+          <PleadFace size={30} />
         </View>
       </View>
     );

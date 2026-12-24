@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, LayoutAnimation, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, UIManager, useWindowDimensions, View } from 'react-native';
 import Tile from '../components/Tile';
-import { Avatar, Bubble, Plate, TileCount } from '../components/Seat';
+import { Avatar, Bubble, PleadFace, Plate, TileCount } from '../components/Seat';
 import { ChainTile, FlyingBack, HandTile, haptic, PopIn } from '../components/Motion';
 import { RaioBoard } from '../components/Raio';
 import { useTexts } from '../texts';
@@ -12,7 +12,7 @@ import { showEndGameAd } from '../ads';
 import { layoutChain, TileRect } from '../chainLayout';
 import { Action, canPlay, doublesIn, fitSides, GameState, handOf, hi, isBot, lo, Placed, playableSides, Side, sideOf, Tile as TileT } from '../engine';
 import { Room, TURN_SECONDS } from '../online';
-import { STICKERS } from '../stickers';
+import { PLEAD, STICKERS } from '../stickers';
 import { Image } from 'react-native';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -646,7 +646,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
             {EMOJIS.map((e) => (
               <Pressable key={e} onPress={() => (onBubble(e), setPanel(null))} style={{ padding: 6 }}>
-                <Text style={{ fontSize: H * 0.07 }}>{e}</Text>
+                {e === PLEAD ? <PleadFace size={H * 0.07} /> : <Text style={{ fontSize: H * 0.07 }}>{e}</Text>}
               </Pressable>
             ))}
             {Object.keys(STICKERS).map((k) => (

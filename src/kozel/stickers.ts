@@ -3,3 +3,6 @@ export const STICKERS: Record<string, any> = {
   'stk:1': require('../../assets/stickers/figurinha1.png'),
 };
 export const isSticker = (t: string) => t in STICKERS;
+
+/** "🥺🙏" aparece como uma figurinha só: a carinha com as mãozinhas juntas na frente. */
+export const PLEAD = '🥺🙏';
