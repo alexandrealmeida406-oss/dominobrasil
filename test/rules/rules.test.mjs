@@ -125,6 +125,16 @@ await t('Duplas Reais nunca aceita o formato antigo', async () => {
   await assertFails(setDoc(doc(db('ana'), 'kozelRealPlayers', 'ana'), old, { merge: true }));
 });
 
+// 9) importação das partidas antigas: só o administrador
+await t('importação antiga: só o administrador grava em Duplas Reais', async () => {
+  const adm = env.authenticatedContext('adm', { email: 'alexandre.almeida406@gmail.com', email_verified: true }).firestore();
+  await assertSucceeds(setDoc(doc(adm, 'kozelRealPlayers', 'erick'), { name: 'Erick', games: 3, wins: 2, losses: 1 }, { merge: true }));
+  await assertSucceeds(setDoc(doc(adm, 'config', 'realBackfill'), { at: 1 }));
+  const fake = env.authenticatedContext('x', { email: 'alexandre.almeida406@gmail.com', email_verified: false }).firestore();
+  await assertFails(setDoc(doc(fake, 'kozelRealPlayers', 'x'), { name: 'x', games: 99 }, { merge: true }));
+  await assertFails(setDoc(doc(db('zé'), 'config', 'realBackfill2'.slice(0, 12)), { at: 1 }));
+});
+
 await env.cleanup();
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

@@ -413,7 +413,7 @@ export interface RankRow {
 export type RankKind = 'pairs' | 'winners' | 'losers' | 'games';
 export type RankMode = 'online' | 'bots' | 'curso' | 'reais';
 /** Dia em que o Ranking — Duplas Reais começou a contar (FEATURE-01). */
-export const REAL_RANK_SINCE = '25/12/2026';
+export const REAL_RANK_SINCE = '18/12/2026';
 
 // kozelCourse/{uid}: quem concluiu o Curso Dominó (data da 1ª vez e quantas vezes fez)
 const COURSE = 'kozelCourse';
@@ -683,4 +683,59 @@ export async function deleteMyData(uid: string): Promise<void> {
     }
   }
   if (fail.length) throw new Error('Não consegui apagar todos os seus dados agora (sem conexão?). Nada foi perdido; tente excluir de novo.');
+}
+
+/**
+ * FEATURE-01: importa para o Ranking — Duplas Reais os jogos que já tinham terminado antes
+ * dele existir (cada mesa guarda só a última partida): 2X2, 4 pessoas diferentes, sem bot e
+ * sem ninguém que desistiu. Roda uma vez só (marca em config/realBackfill) e só pela conta
+ * do administrador (as regras só deixam ele gravar fora de uma partida).
+ */
+export async function backfillRealRanking(): Promise<string> {
+  const mark = doc(db, 'config', 'realBackfill');
+  if ((await getDoc(mark)).exists()) return 'já importado';
+  const snap = await getDocs(collection(db, COLL));
+  type Agg = { name: string; avatar: string; photo: string; games: number; wins: number; losses: number; ld: number; ll: number; at: number };
+  const agg = new Map<string, Agg>();
+  const codes: string[] = [];
+  snap.forEach((d) => {
+    const r = d.data() as any;
+    const g = r.game as GameState | undefined;
+    if (!g || g.phase !== 'gameOver' || !g.settings?.teams || g.winnerSide === null || g.players.length !== 4) return;
+    if (g.players.some((p) => isBot(p.uid)) || new Set(g.players.map((p) => p.uid)).size !== 4) return;
+    if (r.botTouched || Object.values(r.quit ?? {}).some(Boolean)) return;
+    codes.push(d.id);
+    const lambreta = g.scores.every((v, i) => i === g.winnerSide || v === 0);
+    g.players.forEach((p, seat) => {
+      const won = seat % 2 === g.winnerSide;
+      const a = agg.get(p.uid) ?? { name: p.name, avatar: p.avatar ?? '', photo: p.photo ?? '', games: 0, wins: 0, losses: 0, ld: 0, ll: 0, at: 0 };
+      a.games++;
+      if (won) a.wins++;
+      else a.losses++;
+      if (lambreta && won) a.ld++;
+      if (lambreta && !won) a.ll++;
+      const t = r.turnStartedAt ?? 0;
+      if (t >= a.at) Object.assign(a, { at: t, name: p.name, avatar: p.avatar ?? '', photo: p.photo ?? '' });
+      agg.set(p.uid, a);
+    });
+  });
+  for (const [uid, a] of agg) {
+    await setDoc(
+      doc(db, REAL, uid),
+      {
+        name: a.name,
+        avatar: a.avatar,
+        photo: a.photo,
+        games: increment(a.games),
+        wins: increment(a.wins),
+        losses: increment(a.losses),
+        lambretasDadas: increment(a.ld),
+        lambretasLevadas: increment(a.ll),
+        updatedAt: a.at,
+      },
+      { merge: true },
+    );
+  }
+  await setDoc(mark, { at: Date.now(), rooms: codes });
+  return `${codes.length} partidas importadas`;
 }

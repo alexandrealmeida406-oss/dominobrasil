@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import FaceAvatar from '../components/avatars';
-import { AdminUser, isAway, Room, watchLiveRooms, watchUsers } from '../online';
+import { AdminUser, backfillRealRanking, isAway, Room, watchLiveRooms, watchUsers } from '../online';
 import { isBot } from '../engine';
 
 const ONLINE_MS = 7 * 60_000; // app aberto (o app avisa a cada 3 minutos)
@@ -36,6 +36,14 @@ export default function AdminScreen({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('agora');
   const [now, setNow] = useState(Date.now());
+  const [importInfo, setImportInfo] = useState('');
+
+  // uma vez só: leva as partidas antigas de 4 pessoas para o Ranking — Duplas Reais
+  useEffect(() => {
+    backfillRealRanking()
+      .then((m) => setImportInfo(m === 'já importado' ? '' : `👥 Duplas reais: ${m}`))
+      .catch((e) => setImportInfo(`👥 Duplas reais: não importei (${e?.message ?? e})`));
+  }, []);
 
   useEffect(() => {
     const a = watchUsers(setUsers, (e) => setError(e.message));
@@ -106,7 +114,7 @@ export default function AdminScreen({ onBack }: { onBack: () => void }) {
         </Pressable>
         <Text style={styles.title}>📊 Painel</Text>
         <Text style={styles.stats}>
-          {online.length} com o app aberto · {totals.today} hoje · {total} jogadores ({totals.google} Google) · partidas: 🌐 {totals.online} · 🤖 {totals.bots}
+          {importInfo ? `${importInfo} · ` : ''}{online.length} com o app aberto · {totals.today} hoje · {total} jogadores ({totals.google} Google) · partidas: 🌐 {totals.online} · 🤖 {totals.bots}
         </Text>
       </View>
       <View style={styles.tabs}>
