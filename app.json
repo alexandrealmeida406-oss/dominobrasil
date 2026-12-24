@@ -80,6 +80,13 @@
         {
           "hidden": true
         }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "hidden": true,
+          "enforceContrast": false
+        }
       ]
     ]
   }

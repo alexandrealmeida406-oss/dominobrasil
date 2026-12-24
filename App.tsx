@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi também no Android novo (tela cheia)
 import * as ScreenOrientation from 'expo-screen-orientation';
+import * as NavigationBar from 'expo-navigation-bar';
+import { AppState } from 'react-native';
 import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, handoffCodeFromUrl, isGoogleUser, resumeSafariHandoff, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import SafariLoginScreen from './src/kozel/screens/SafariLoginScreen';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
@@ -211,6 +213,22 @@ export default function App() {
       setCode(c);
     });
   }, [invite, uid, profileLoaded, choice, google, name]);
+
+  // Android: tela cheia de verdade — esconde a barra de navegação (◁ ○ □); ela volta só ao
+  // arrastar a borda e some de novo. Reaplica ao voltar para o app (o Android às vezes mostra).
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const hide = () => NavigationBar.setVisibilityAsync('hidden').catch(() => {});
+    hide();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && hide());
+    const vis = NavigationBar.addVisibilityListener?.(({ visibility }) => {
+      if (visibility === 'visible') setTimeout(hide, 2500);
+    });
+    return () => {
+      sub.remove();
+      vis?.remove();
+    };
+  }, []);
 
   // perfil atual sempre à mão (para quando o login do Safari termina depois do iPhone recarregar o atalho)
   const profileRef = useRef<Profile>({ name: '', avatar: 'a1', photo: '' });
