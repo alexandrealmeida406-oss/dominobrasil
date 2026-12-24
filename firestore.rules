@@ -90,7 +90,8 @@ service cloud.firestore {
       allow read, delete: if request.auth != null && request.auth.uid == m;
       allow update: if request.auth != null && !resource.data.get('used', false)
         && request.time.toMillis() - resource.data.createdAt < 15 * 60 * 1000
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'to'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'to', 'proof'])
+        && request.resource.data.proof == resource.data.code
         && request.resource.data.used == true && request.resource.data.to == request.auth.uid
         && request.auth.uid != m;
     }

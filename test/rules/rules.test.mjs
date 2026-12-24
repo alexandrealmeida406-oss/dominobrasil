@@ -173,7 +173,7 @@ function mergeBatch(f, extra = {}, opts = {}) {
   const b = writeBatch(f);
   b.set(doc(f, 'kozelPlayers', 'goo'), { games: increment(3), wins: increment(2), losses: increment(1), lambretasDadas: increment(1), lambretasLevadas: increment(0), mergeFrom: 'vis', mergeCode: 'CODIGOcodigoCODIGOcodigo', ...extra }, { merge: true });
   if (!opts.keepSource) b.delete(doc(f, 'kozelPlayers', 'vis'));
-  b.update(doc(f, 'kozelMerge', 'vis'), { used: true, to: 'goo' });
+  b.update(doc(f, 'kozelMerge', 'vis'), { used: true, to: 'goo', proof: extra.mergeCode ?? 'CODIGOcodigoCODIGOcodigo' });
   return b;
 }
 await t('merge: código errado é recusado', async () => {
@@ -181,15 +181,18 @@ await t('merge: código errado é recusado', async () => {
   await assertFails(mergeBatch(db('goo'), { mergeCode: 'errado' }).commit());
 });
 await t('merge: inflar números é recusado', async () => {
+  await seedMerge();
   await assertFails(mergeBatch(db('goo'), { wins: increment(9) }).commit());
 });
 await t('merge: sem apagar o visitante é recusado (evita duplicar)', async () => {
+  await seedMerge();
   await assertFails(mergeBatch(db('goo'), {}, { keepSource: true }).commit());
 });
 await t('merge: outra pessoa não apaga o registro do visitante', async () => {
   await assertFails(deleteDoc(doc(db('ladrao'), 'kozelPlayers', 'vis')));
 });
 await t('merge válido soma exatamente e apaga o visitante', async () => {
+  await seedMerge();
   await assertSucceeds(mergeBatch(db('goo')).commit());
   const s2 = await getDoc(doc(db('goo'), 'kozelPlayers', 'goo'));
   const x = s2.data();

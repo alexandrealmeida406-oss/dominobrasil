@@ -65,6 +65,6 @@ export async function runGuestMerge(prep: MergePrep, googleUid: string): Promise
     if (!mine?.exists()) b.set(doc(db, COURSE, googleUid), prep.course);
     b.delete(doc(db, COURSE, prep.from));
   }
-  b.update(doc(db, 'kozelMerge', prep.from), { used: true, to: googleUid });
+  b.update(doc(db, 'kozelMerge', prep.from), { used: true, to: googleUid, proof: prep.code });
   await b.commit();
 }
