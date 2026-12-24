@@ -131,7 +131,7 @@ async function signInViaSafari(onWaiting?: (msg: string) => void): Promise<Fireb
   const url = `${window.location.origin}/?entrar=${code}`;
   // abre o Safari de verdade (fora do atalho); se o iPhone não aceitar, abre na própria janela
   window.location.href = 'x-safari-' + url;
-  onWaiting?.('📲 Abrimos o Safari: toque em "Entrar com Google" lá e depois volte para cá.');
+  onWaiting?.('📲 Entrando pelo Safari… escolha sua conta Google lá e toque em "◀ Clube do Dominó" (no alto, à esquerda) para voltar.');
   const idToken = await new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
       stop();
@@ -209,6 +209,41 @@ export async function resumeSafariHandoff(): Promise<FirebaseAuth.User | null> {
 }
 
 /** No Safari aberto pelo atalho: entra com Google e entrega o bilhete para o atalho. */
+async function deliverHandoff(code: string, idToken: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'kozelLogin', code), { idToken, at: Date.now() });
+  } catch (e: any) {
+    throw new Error(`Esse pedido de login expirou ou já foi usado (etapa S: ${e?.code ?? e?.message}). Volte ao app e toque em "Entrar com Google" de novo.`);
+  }
+}
+
+/**
+ * Safari aberto pelo atalho: vai direto ao Google (sem precisar tocar em nada) e volta.
+ * Devolve 'done' se o login voltou e foi entregue ao atalho, 'going' se saiu para o Google,
+ * ou 'idle' se já tentou uma vez e não deu (aí a tela mostra o botão).
+ */
+export async function autoSafariHandoff(code: string): Promise<'done' | 'going' | 'idle'> {
+  const key = 'clube.safariAuto.' + code;
+  let tried = false;
+  try {
+    tried = !!window.sessionStorage.getItem(key);
+  } catch {}
+  if (tried) {
+    const r = await FirebaseAuth.getRedirectResult(auth).catch(() => null);
+    const idToken = r ? FirebaseAuth.GoogleAuthProvider.credentialFromResult(r)?.idToken : null;
+    if (!idToken) return 'idle';
+    await deliverHandoff(code, idToken);
+    return 'done';
+  }
+  try {
+    window.sessionStorage.setItem(key, '1');
+  } catch {}
+  const provider = new FirebaseAuth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  await FirebaseAuth.signInWithRedirect(auth, provider);
+  return 'going';
+}
+
 export async function completeSafariHandoff(code: string): Promise<void> {
   const provider = new FirebaseAuth.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
@@ -222,11 +257,7 @@ export async function completeSafariHandoff(code: string): Promise<void> {
   }
   const idToken = FirebaseAuth.GoogleAuthProvider.credentialFromResult(r)?.idToken;
   if (!idToken) throw new Error('O Google não devolveu o login. Tente de novo.');
-  try {
-    await updateDoc(doc(db, 'kozelLogin', code), { idToken, at: Date.now() });
-  } catch (e: any) {
-    throw new Error(`Esse pedido de login expirou ou já foi usado (etapa S: ${e?.code ?? e?.message}). Volte ao app e toque em "Entrar com Google" de novo.`);
-  }
+  await deliverHandoff(code, idToken);
 }
 
 /**
@@ -246,6 +277,8 @@ async function signInViaRedirect(): Promise<FirebaseAuth.User> {
 }
 
 const REDIRECT_KEY = 'clube.loginRedirect';
+/** Voltou do Google sem login: o app oferece entrar pelo Safari. */
+export const REDIRECT_NONE = 'REDIRECT_NONE';
 
 /** Ao abrir o app: termina o login que foi ao Google e voltou (atalho do iPhone). */
 export async function completeRedirectLogin(): Promise<FirebaseAuth.User | null> {
@@ -258,23 +291,25 @@ export async function completeRedirectLogin(): Promise<FirebaseAuth.User | null>
   if (!pending) return null;
   try {
     const r = await FirebaseAuth.getRedirectResult(auth);
-    if (!r) return null;
+    if (!r) throw new Error(REDIRECT_NONE); // foi ao Google e voltou sem login (ex.: Google barrou)
     const g = googleInfo(r.user);
     await FirebaseAuth.updateProfile(r.user, { displayName: g.name || null, photoURL: g.photo || null }).catch(() => {});
     return r.user;
   } catch (e: any) {
+    if (e?.message === REDIRECT_NONE) throw e;
     const code = e?.code ?? '';
     if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
       const cred = FirebaseAuth.GoogleAuthProvider.credentialFromError(e);
       if (cred) return (await FirebaseAuth.signInWithCredential(auth, cred)).user;
     }
-    throw new Error('Não consegui entrar com o Google (' + (code || e?.message) + '). Se o Google bloquear, toque em "Entrar pelo Safari".');
+    throw new Error(REDIRECT_NONE);
   }
 }
 
 export async function signInWithGoogle(onWaiting?: (msg: string) => void, opts?: { viaSafari?: boolean }): Promise<FirebaseAuth.User> {
   if (!googleLoginAvailable) throw new Error('Login com Google ainda não está disponível no app. Use "Jogar sem conta".');
   if (Platform.OS !== 'web') return signInWithGoogleNative();
+  // como no Bolão: login na própria tela; se o Google barrar, o app oferece o Safari ao voltar
   if (isIosHomeScreenApp()) return opts?.viaSafari ? signInViaSafari(onWaiting) : signInViaRedirect();
   const A = FirebaseAuth as any;
   const provider = new FirebaseAuth.GoogleAuthProvider();

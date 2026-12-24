@@ -5,8 +5,9 @@ import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi també
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as NavigationBar from 'expo-navigation-bar';
 import { AppState } from 'react-native';
-import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, completeRedirectLogin, handoffCodeFromUrl, isGoogleUser, isIosHomeScreenApp, resumeSafariHandoff, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
+import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, completeRedirectLogin, REDIRECT_NONE, handoffCodeFromUrl, isGoogleUser, resumeSafariHandoff, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import SafariLoginScreen from './src/kozel/screens/SafariLoginScreen';
+import SafariOffer from './src/kozel/components/SafariOffer';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
@@ -231,7 +232,6 @@ export default function App() {
   }, []);
 
   // perfil atual sempre à mão (para quando o login do Safari termina depois do iPhone recarregar o atalho)
-  const iosPwa = isIosHomeScreenApp();
   const profileRef = useRef<Profile>({ name: '', avatar: 'a1', photo: '' });
   profileRef.current = { name, avatar, photo };
   function applyGoogle(u: Parameters<typeof googleInfo>[0], current: Profile) {
@@ -260,20 +260,32 @@ export default function App() {
         })
         .catch((e) => alive && setError(e?.message ?? String(e)));
     };
-    check();
     // login que foi ao Google e voltou na mesma tela (atalho do iPhone)
-    completeRedirectLogin()
-      .then((u) => u && alive && (setError(null), applyGoogle(u, profileRef.current)))
-      .catch((e) => alive && setError(e?.message ?? String(e)));
-    document.addEventListener('visibilitychange', check);
-    window.addEventListener('focus', check);
+    const redirectBack = () =>
+      completeRedirectLogin()
+        .then((u) => u && alive && (setError(null), applyGoogle(u, profileRef.current)))
+        .catch((e) => {
+          if (!alive) return;
+          if (e?.message === REDIRECT_NONE) setSafariOffer(true); // Google barrou: oferece o Safari, bem claro
+          else setError(e?.message ?? String(e));
+        });
+    const onShow = () => {
+      check();
+      redirectBack();
+    };
+    onShow();
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', onShow);
+    window.addEventListener('pageshow', onShow); // voltar do Google pelo "voltar" (página restaurada)
     return () => {
       alive = false;
-      document.removeEventListener('visibilitychange', check);
-      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', onShow);
+      window.removeEventListener('pageshow', onShow);
     };
   }, [handoff]);
 
+  const [safariOffer, setSafariOffer] = useState(false);
   async function loginGoogle(current: Profile, viaSafari = false) {
     await run(async () => {
       const g = googleInfo(await signInWithGoogle((m) => setError(m), { viaSafari }));
@@ -490,12 +502,20 @@ export default function App() {
           busy={busy}
           error={error}
           onGoogle={() => loginGoogle({ name, avatar, photo })}
-          onGoogleSafari={iosPwa ? () => loginGoogle({ name, avatar, photo }, true) : undefined}
           onGuest={() => {
             setChoice('guest');
             saveLoginChoice('guest');
           }}
         />
+        {safariOffer && (
+          <SafariOffer
+            onSafari={() => {
+              setSafariOffer(false);
+              loginGoogle({ name, avatar, photo }, true);
+            }}
+            onClose={() => setSafariOffer(false)}
+          />
+        )}
         <ExitApp />
       </>
     );
@@ -535,6 +555,15 @@ export default function App() {
   return (
     <>
       <StatusBar hidden />
+      {safariOffer && (
+        <SafariOffer
+          onSafari={() => {
+            setSafariOffer(false);
+            loginGoogle({ name, avatar, photo }, true);
+          }}
+          onClose={() => setSafariOffer(false)}
+        />
+      )}
       {!code || !room || !uid ? (
         <HomeScreen
           busy={busy}
@@ -548,7 +577,6 @@ export default function App() {
           onAdmin={isAdmin ? () => setAdmin(true) : undefined}
           google={google}
           onGoogle={loginGoogle}
-          onGoogleSafari={iosPwa ? (p: Profile) => loginGoogle(p, true) : undefined}
           onSignOut={() =>
             run(async () => {
               await signOutGoogle();

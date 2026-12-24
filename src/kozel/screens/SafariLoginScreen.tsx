@@ -1,9 +1,9 @@
 // Safari aberto pelo atalho da tela inicial do iPhone (…/?entrar=CODIGO): a pessoa entra com
 // Google aqui (onde o Google já conhece o aparelho) e o login volta sozinho para o atalho.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import ClubLogo from '../components/ClubLogo';
-import { completeSafariHandoff } from '../firebase';
+import { autoSafariHandoff, completeSafariHandoff } from '../firebase';
 
 export default function SafariLoginScreen({ code, onSkip }: { code: string; onSkip: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
@@ -11,6 +11,20 @@ export default function SafariLoginScreen({ code, onSkip }: { code: string; onSk
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logo = Math.min(H * 0.55, W * 0.32, 260);
+
+  // vai sozinho para o Google (o Safari já conhece sua conta) e volta pronto
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    autoSafariHandoff(code)
+      .then((r) => {
+        if (r === 'done') setDone(true);
+        if (r !== 'going') setAuto(false);
+      })
+      .catch((e) => {
+        setError(e?.message ?? String(e));
+        setAuto(false);
+      });
+  }, []);
 
   async function go() {
     setBusy(true);
@@ -32,10 +46,16 @@ export default function SafariLoginScreen({ code, onSkip }: { code: string; onSk
           <ClubLogo size={logo} />
         </View>
         <View style={{ width: Math.min(W * 0.45, 360) }}>
-          {done ? (
+          {auto && !done ? (
+            <>
+              <Text style={styles.title}>Entrando…</Text>
+              <Text style={styles.sub}>Abrindo o Google para você escolher sua conta.</Text>
+              <ActivityIndicator color="#ffe38a" />
+            </>
+          ) : done ? (
             <>
               <Text style={styles.title}>Pronto! ✅</Text>
-              <Text style={styles.sub}>Pode fechar o Safari e voltar para o app Clube do Dominó da tela inicial — você já vai estar logado.</Text>
+              <Text style={styles.sub}>Toque em <Text style={{ fontWeight: '900', color: '#ffe38a' }}>◀ Clube do Dominó</Text>, no alto à esquerda da tela, para voltar ao jogo — você já vai estar logado.</Text>
             </>
           ) : (
             <>
