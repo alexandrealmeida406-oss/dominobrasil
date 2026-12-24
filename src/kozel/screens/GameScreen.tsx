@@ -30,6 +30,8 @@ interface Props {
   course?: boolean; // Curso Dominó: sem relógio, nada acontece sozinho (o professor conduz)
 }
 
+// cada figurinha numa casinha do mesmo tamanho, com espaço entre elas (no computador ficavam grudadas)
+const emojiCell = (H: number) => ({ width: H * 0.11, height: H * 0.11, margin: H * 0.008, alignItems: 'center' as const, justifyContent: 'center' as const });
 const EMOJIS = ['👍', '😂', '😎', '😡', '😭', '🤔', '😱', '👏', '🙏', '🔥', '🎉', '❤️', '🛵', '🤭', '🤦', '🥺🙏']; // 🛵 lambretinha · 🤭 foi mal · 🤦 vacilei · 🥺🙏 desculpa aí
 
 type Pt = { x: number; y: number };
@@ -642,15 +644,15 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
 
       {/* painéis */}
       {panel === 'emoji' && (
-        <View style={[styles.panel, { right: W * 0.15, top: H * 0.28, width: W * 0.2 }]}>
+        <View style={[styles.panel, { right: W * 0.15, top: H * 0.16, width: H * 0.11 * 4 + H * 0.008 * 8 + 20 }]}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
             {EMOJIS.map((e) => (
-              <Pressable key={e} onPress={() => (onBubble(e), setPanel(null))} style={{ padding: 6 }}>
+              <Pressable key={e} onPress={() => (onBubble(e), setPanel(null))} style={emojiCell(H)}>
                 {e === PLEAD ? <PleadFace size={H * 0.07} /> : <Text style={{ fontSize: H * 0.07 }}>{e}</Text>}
               </Pressable>
             ))}
             {Object.keys(STICKERS).map((k) => (
-              <Pressable key={k} onPress={() => (onBubble(k), setPanel(null))} style={{ padding: 6 }}>
+              <Pressable key={k} onPress={() => (onBubble(k), setPanel(null))} style={emojiCell(H)}>
                 <Image source={STICKERS[k]} style={{ width: H * 0.08, height: H * 0.072 }} resizeMode="contain" />
               </Pressable>
             ))}
