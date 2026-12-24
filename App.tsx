@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi também no Android novo (tela cheia)
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, handoffCodeFromUrl, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
+import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, handoffCodeFromUrl, isGoogleUser, resumeSafariHandoff, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
 import SafariLoginScreen from './src/kozel/screens/SafariLoginScreen';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
@@ -211,6 +211,45 @@ export default function App() {
       setCode(c);
     });
   }, [invite, uid, profileLoaded, choice, google, name]);
+
+  // perfil atual sempre à mão (para quando o login do Safari termina depois do iPhone recarregar o atalho)
+  const profileRef = useRef<Profile>({ name: '', avatar: 'a1', photo: '' });
+  profileRef.current = { name, avatar, photo };
+  function applyGoogle(u: Parameters<typeof googleInfo>[0], current: Profile) {
+    const g = googleInfo(u);
+    const p: Profile = {
+      name: g.name.split(' ')[0].slice(0, 14) || current.name.trim(),
+      avatar: current.avatar || 'a1',
+      photo: g.photo || current.photo || '',
+    };
+    remember(p);
+    setChoice('google');
+    saveLoginChoice('google');
+  }
+  // iPhone (atalho da tela inicial): login feito no Safari volta para cá — ao abrir e ao voltar para o app
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || handoff) return;
+    let alive = true;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      resumeSafariHandoff()
+        .then((u) => {
+          if (u && alive) {
+            setError(null);
+            applyGoogle(u, profileRef.current);
+          }
+        })
+        .catch((e) => alive && setError(e?.message ?? String(e)));
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [handoff]);
 
   async function loginGoogle(current: Profile) {
     await run(async () => {

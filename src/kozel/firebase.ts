@@ -3,7 +3,7 @@
 // atualizações, então nunca é sobrescrito).
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
-import { initializeFirestore, getFirestore, Firestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
+import { initializeFirestore, getFirestore, Firestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDoc } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { firebaseConfig } from './firebaseConfig';
@@ -127,6 +127,10 @@ async function signInViaSafari(onWaiting?: (msg: string) => void): Promise<Fireb
   } catch (e: any) {
     throw new Error(`Não consegui preparar o login (etapa 1: ${e?.code ?? e?.message}). Tente de novo.`);
   }
+  // guarda o bilhete: o iPhone costuma recarregar o atalho quando você volta do Safari
+  try {
+    window.localStorage.setItem(HANDOFF_KEY, code);
+  } catch {}
   const url = `${window.location.origin}/?entrar=${code}`;
   // abre o Safari de verdade (fora do atalho); se o iPhone não aceitar, abre na própria janela
   window.location.href = 'x-safari-' + url;
@@ -152,12 +156,58 @@ async function signInViaSafari(onWaiting?: (msg: string) => void): Promise<Fireb
       },
     );
   });
+  return finishHandoff(code, idToken);
+}
+
+const HANDOFF_KEY = 'clube.loginSafari';
+let finishing: Promise<FirebaseAuth.User> | null = null;
+
+/** Termina o login com o bilhete (uma vez só, mesmo que a espera e a volta ao app cheguem juntas). */
+function finishHandoff(code: string, idToken: string): Promise<FirebaseAuth.User> {
+  if (finishing) return finishing;
+  finishing = (async () => {
+    try {
+      return await finishWithGoogleIdToken(idToken);
+    } catch (e: any) {
+      throw new Error(`Recebi o login do Safari mas não consegui entrar (etapa 3: ${e?.code ?? e?.message}).`);
+    } finally {
+      deleteDoc(doc(db, 'kozelLogin', code)).catch(() => {});
+      try {
+        window.localStorage.removeItem(HANDOFF_KEY);
+      } catch {}
+      finishing = null;
+    }
+  })();
+  return finishing;
+}
+
+/**
+ * Ao abrir/voltar para o atalho do iPhone: se ficou um login do Safari pendente (o iPhone
+ * recarregou o atalho no meio), confere o bilhete e entra. Devolve o usuário, ou null.
+ */
+export async function resumeSafariHandoff(): Promise<FirebaseAuth.User | null> {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  let code: string | null = null;
   try {
-    return await finishWithGoogleIdToken(idToken);
+    code = window.localStorage.getItem(HANDOFF_KEY);
+  } catch {}
+  if (!code) return null;
+  await ensureSignedIn();
+  try {
+    const snap = await getDoc(doc(db, 'kozelLogin', code));
+    const t = snap.data()?.idToken;
+    if (!snap.exists() || (!t && Date.now() - (snap.data()?.createdAt ?? 0) > 15 * 60_000)) {
+      window.localStorage.removeItem(HANDOFF_KEY);
+      return null;
+    }
+    if (!t) return null; // ainda esperando o Safari
+    return await finishHandoff(code, t);
   } catch (e: any) {
-    throw new Error(`Recebi o login do Safari mas não consegui entrar (etapa 3: ${e?.code ?? e?.message}).`);
-  } finally {
-    deleteDoc(ref).catch(() => {});
+    if (e?.code === 'permission-denied') {
+      window.localStorage.removeItem(HANDOFF_KEY);
+      return null;
+    }
+    throw e;
   }
 }
 
