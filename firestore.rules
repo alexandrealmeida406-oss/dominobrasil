@@ -45,7 +45,10 @@ service cloud.firestore {
 
     // TRANSIÇÃO (QA DOM-01): versões antigas do app ainda gravam sem lastRoom. Depois que todos
     // atualizarem, publicar firestore.strict.rules (remove esta brecha).
-    function legacyWrite() { return request.auth != null && !('lastRoom' in request.resource.data); }
+    function legacyWrite() {
+      return request.auth != null
+        && !request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys().hasAny(['lastRoom']);
+    }
     // Ranking individual: todos leem; resultado só por partida válida; cada um pode apagar o seu
     match /kozelPlayers/{uid} {
       allow read: if request.auth != null;
