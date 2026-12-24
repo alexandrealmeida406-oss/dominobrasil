@@ -8,6 +8,7 @@ const env = await initializeTestEnvironment({
   projectId: 'demo-clube',
   firestore: { rules: readFileSync(process.env.RULES || 'firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
 });
+await env.clearFirestore(); // as duas rodadas usam o mesmo emulador
 const P = ['ana', 'bia', 'caio', 'duda'];
 const STRICT = process.env.RULES === 'firestore.strict.rules';
 console.log('Regras:', process.env.RULES || 'firestore.rules', STRICT ? '(definitivas)' : '(transição)');
