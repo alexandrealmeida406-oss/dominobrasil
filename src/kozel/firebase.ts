@@ -13,7 +13,10 @@ const firstInit = getApps().length === 0;
 // No site, o login com Google passa pelo nosso próprio domínio (o worker repassa /__/auth para o
 // Firebase). Isso evita o bloqueio do iPhone ("missing initial state") e mostra clubedodomino.com.br.
 const OWN_HOSTS = ['clubedodomino.com.br', 'www.clubedodomino.com.br', 'domino.bolaocopa.com'];
-const ownHost = Platform.OS === 'web' && typeof window !== 'undefined' && OWN_HOSTS.includes(window.location.hostname) ? window.location.hostname : null;
+// Por enquanto só no iPhone/iPad (onde o caminho antigo falha); nos outros aparelhos o login
+// continua pelo firebaseapp.com até o Google terminar de propagar os novos endereços.
+const appleTouch = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+const ownHost = Platform.OS === 'web' && typeof window !== 'undefined' && appleTouch && OWN_HOSTS.includes(window.location.hostname) ? window.location.hostname : null;
 const config = ownHost ? { ...firebaseConfig, authDomain: ownHost } : firebaseConfig;
 export const app = firstInit ? initializeApp(config) : getApp();
 
