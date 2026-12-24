@@ -40,6 +40,8 @@ await t('fim de partida válido grava os 4 jogadores, duplas reais e duplas', as
   });
   b.set(doc(f, 'kozelPairs', 'ana__caio'), res('R1', true, { uids: ['ana', 'caio'] }), { merge: true });
   b.set(doc(f, 'kozelPairs', 'bia__duda'), res('R1', false, { uids: ['bia', 'duda'] }), { merge: true });
+  b.set(doc(f, 'kozelRealPairs', 'ana__caio'), res('R1', true, { uids: ['ana', 'caio'] }), { merge: true });
+  b.set(doc(f, 'kozelRealPairs', 'bia__duda'), res('R1', false, { uids: ['bia', 'duda'] }), { merge: true });
   await assertSucceeds(b.commit());
 });
 // 2) recarregar/repetir não duplica: a mesa já está em gameOver
@@ -146,6 +148,16 @@ await t('bilhete de login: só o dono lê; Safari preenche uma vez; ninguém lê
   await assertFails(updateDoc(doc(db('ladrao'), 'kozelLogin', code), { idToken: 'outro', at: 2 }));
   await assertSucceeds(getDoc(doc(db('pwa'), 'kozelLogin', code)));
   await assertSucceeds(deleteDoc(doc(db('pwa'), 'kozelLogin', code)));
+});
+
+// 11) duplas reais: formato antigo nunca; marcador real* só admin
+await t('duplas reais: sem partida válida é recusado; marcador realPairsBackfill só admin', async () => {
+  const { lastRoom, ...old } = res('R9', true, { uids: ['ana', 'caio'] });
+  await assertFails(setDoc(doc(db('ana'), 'kozelRealPairs', 'ana__caio'), old, { merge: true }));
+  await assertFails(setDoc(doc(db('ana'), 'config', 'realPairsBackfill'), { at: 1 }));
+  const adm = env.authenticatedContext('adm', { email: 'alexandre.almeida406@gmail.com', email_verified: true }).firestore();
+  await assertSucceeds(setDoc(doc(adm, 'kozelRealPairs', 'x__y'), { uids: ['x', 'y'], games: 1 }, { merge: true }));
+  await assertSucceeds(setDoc(doc(adm, 'config', 'realPairsBackfill'), { at: 1 }));
 });
 
 await env.cleanup();

@@ -66,6 +66,16 @@ service cloud.firestore {
       allow create, update: if isAdmin() || legitResult() && uid in roomAfter(request.resource.data).data.playerUids;
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
+    // Duplas Reais — duplas (só partidas 2X2 com 4 pessoas, sem bot): mesmas travas das duplas
+    match /kozelRealPairs/{pair} {
+      allow read: if request.auth != null;
+      allow create, update: if isAdmin() || legitResult()
+        && request.resource.data.uids is list && request.resource.data.uids.size() == 2
+        && request.resource.data.uids[0] in roomAfter(request.resource.data).data.playerUids
+        && request.resource.data.uids[1] in roomAfter(request.resource.data).data.playerUids
+        && pair == request.resource.data.uids[0] + '__' + request.resource.data.uids[1];
+      allow delete: if request.auth != null && request.auth.uid in resource.data.uids;
+    }
     // Ranking contra bots: todos leem; cada um grava só o próprio
     match /kozelBotPlayers/{uid} {
       allow read: if request.auth != null;
@@ -109,7 +119,7 @@ service cloud.firestore {
     // consegue CRIAR o documento na 1ª vez. Mudanças: pelo console do Firebase.
     match /config/{doc} {
       allow read: if true;
-      allow create: if request.auth != null && (doc != 'realBackfill' || isAdmin());
+      allow create: if request.auth != null && (!doc.matches('real.*') || isAdmin());
       allow update, delete: if false;
     }
   }

@@ -1,4 +1,4 @@
-// Ranking: 🌐 Online, 👥 Duplas reais (2X2 só com 4 pessoas, sem bot), 🤖 Contra bots e 🎓 Curso.
+// Ranking: 🌐 Online (por jogador), 👥 Duplas reais (2X2 só com 4 pessoas, sem bot — duplas e jogadores), 🤖 Contra bots e 🎓 Curso.
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -22,8 +22,8 @@ import {
 
 const TABS: { key: RankKind; label: string; icon: string }[] = [
   { key: "pairs", label: "Duplas", icon: "🤝" },
-  { key: "winners", label: "Vencedores", icon: "🏆" },
-  { key: "losers", label: "Perdedores", icon: "😭" },
+  { key: "winners", label: "Maiores vencedores", icon: "🏆" },
+  { key: "losers", label: "Maiores perdedores", icon: "😭" },
   { key: "games", label: "Mais jogaram", icon: "🔥" },
 ];
 const MEDAL = ["🥇", "🥈", "🥉"];
@@ -39,12 +39,14 @@ export default function RankingScreen({
 }) {
   const { height: H } = useWindowDimensions();
   const [mode, setMode] = useState<RankMode>("online");
-  const [tab, setTab] = useState<RankKind>("pairs");
-  const solo = mode === "bots" || mode === "reais"; // sem aba de duplas: bots não têm dupla; reais conta por jogador
+  const [tab, setTab] = useState<RankKind>("winners");
+  // a aba de duplas fica só nas Duplas reais (2X2 com 4 pessoas); Online e Contra bots: por jogador
+  const solo = mode !== "reais";
   const tabs = solo ? TABS.filter((t) => t.key !== "pairs") : TABS;
   const pickMode = (m: RankMode) => {
     setMode(m);
-    if ((m === "bots" || m === "reais") && tab === "pairs") setTab("winners");
+    if (m === "reais") setTab("pairs"); // Duplas reais abre direto nas duplas
+    else if (tab === "pairs") setTab("winners");
   };
   const [rows, setRows] = useState<RankRow[] | null>(null);
   const [course, setCourse] = useState<CourseRow[] | null>(null);

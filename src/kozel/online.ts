@@ -308,6 +308,7 @@ export async function leaveRoom(code: string, uid: string): Promise<void> {
 
 const PLAYERS = 'kozelPlayers';
 const PAIRS = 'kozelPairs';
+const REAL_PAIRS = 'kozelRealPairs'; // duplas só de partidas 2X2 com 4 pessoas, sem bot
 
 /** Chamado dentro da mesma transação da jogada que encerrou o jogo — grava uma vez só. */
 const REAL = 'kozelRealPlayers';
@@ -350,6 +351,27 @@ function recordGameOver(tx: Transaction, before: GameState, after: GameState, co
   const allHuman = after.players.length === 4 && after.players.every((p) => !isBot(p.uid));
   const distinct = new Set(after.players.map((p) => p.uid)).size === 4;
   if (after.settings.teams && allHuman && distinct && !botTouched) {
+    [0, 1].forEach((t) => {
+      const sorted = [after.players[t], after.players[t + 2]].sort((a, b) => (a.uid < b.uid ? -1 : 1));
+      const won = t === win;
+      tx.set(
+        doc(db, REAL_PAIRS, sorted.map((p) => p.uid).join('__')),
+        {
+          uids: sorted.map((p) => p.uid),
+          names: sorted.map((p) => p.name),
+          avatars: sorted.map((p) => p.avatar ?? ''),
+          photos: sorted.map((p) => p.photo ?? ''),
+          games: increment(1),
+          wins: increment(won ? 1 : 0),
+          losses: increment(won ? 0 : 1),
+          lambretasDadas: increment(won && lambreta ? 1 : 0),
+          lambretasLevadas: increment(!won && lambreta ? 1 : 0),
+          updatedAt: now,
+          lastRoom: code,
+        },
+        { merge: true },
+      );
+    });
     after.players.forEach((p, seat) => {
       const won = side(seat) === win;
       tx.set(
@@ -472,7 +494,7 @@ export async function recordBotGame(uid: string, p: { name: string; avatar: stri
 }
 
 export async function fetchRanking(kind: RankKind, max = 30, mode: RankMode = 'online'): Promise<RankRow[]> {
-  const coll = mode === 'bots' ? BOT_PLAYERS : mode === 'reais' ? REAL : kind === 'pairs' ? PAIRS : PLAYERS;
+  const coll = mode === 'bots' ? BOT_PLAYERS : mode === 'reais' ? (kind === 'pairs' ? REAL_PAIRS : REAL) : kind === 'pairs' ? PAIRS : PLAYERS;
   const field = kind === 'losers' ? 'losses' : kind === 'games' ? 'games' : 'wins';
   const snap = await getDocs(query(collection(db, coll), orderBy(field, 'desc'), limit(max)));
   return snap.docs
@@ -692,6 +714,79 @@ export async function deleteMyData(uid: string): Promise<void> {
  * do administrador (as regras só deixam ele gravar fora de uma partida).
  */
 export async function backfillRealRanking(): Promise<string> {
+  const msgs: string[] = [];
+  const a = await backfillRealPlayers();
+  if (a) msgs.push(a);
+  const b = await backfillRealPairs();
+  if (b) msgs.push(b);
+  return msgs.length ? msgs.join(' · ') : 'já importado';
+}
+
+/** O site com o Ranking — Duplas Reais entrou no ar em 24/12/2026 por volta das 15h25 (Brasília). */
+const REAL_TRACKING_START = Date.UTC(2026, 11, 24, 18, 25);
+
+/** Partidas antigas que valem para as Duplas Reais (cada mesa guarda só a última). */
+async function realPastGames(): Promise<{ code: string; g: GameState; at: number }[]> {
+  const snap = await getDocs(collection(db, COLL));
+  const out: { code: string; g: GameState; at: number }[] = [];
+  snap.forEach((d) => {
+    const r = d.data() as any;
+    const g = r.game as GameState | undefined;
+    if (!g || g.phase !== 'gameOver' || !g.settings?.teams || g.winnerSide === null || g.players.length !== 4) return;
+    if (g.players.some((p) => isBot(p.uid)) || new Set(g.players.map((p) => p.uid)).size !== 4) return;
+    if (r.botTouched || Object.values(r.quit ?? {}).some(Boolean)) return;
+    // só partidas de antes do ranking começar a contar sozinho (senão contaria 2 vezes)
+    if (!r.turnStartedAt || r.turnStartedAt >= REAL_TRACKING_START) return;
+    out.push({ code: d.id, g, at: r.turnStartedAt });
+  });
+  return out;
+}
+
+async function backfillRealPairs(): Promise<string> {
+  const mark = doc(db, 'config', 'realPairsBackfill');
+  if ((await getDoc(mark)).exists()) return '';
+  const games = await realPastGames();
+  type Agg = { uids: string[]; names: string[]; avatars: string[]; photos: string[]; games: number; wins: number; losses: number; ld: number; ll: number; at: number };
+  const agg = new Map<string, Agg>();
+  for (const { g, at } of games) {
+    const lambreta = g.scores.every((v, i) => i === g.winnerSide || v === 0);
+    [0, 1].forEach((t) => {
+      const sorted = [g.players[t], g.players[t + 2]].sort((a, b) => (a.uid < b.uid ? -1 : 1));
+      const id = sorted.map((p) => p.uid).join('__');
+      const won = t === g.winnerSide;
+      const a = agg.get(id) ?? { uids: sorted.map((p) => p.uid), names: [], avatars: [], photos: [], games: 0, wins: 0, losses: 0, ld: 0, ll: 0, at: 0 };
+      a.games++;
+      if (won) a.wins++;
+      else a.losses++;
+      if (lambreta && won) a.ld++;
+      if (lambreta && !won) a.ll++;
+      if (at >= a.at) Object.assign(a, { at, names: sorted.map((p) => p.name), avatars: sorted.map((p) => p.avatar ?? ''), photos: sorted.map((p) => p.photo ?? '') });
+      agg.set(id, a);
+    });
+  }
+  for (const [id, a] of agg) {
+    await setDoc(
+      doc(db, REAL_PAIRS, id),
+      {
+        uids: a.uids,
+        names: a.names,
+        avatars: a.avatars,
+        photos: a.photos,
+        games: increment(a.games),
+        wins: increment(a.wins),
+        losses: increment(a.losses),
+        lambretasDadas: increment(a.ld),
+        lambretasLevadas: increment(a.ll),
+        updatedAt: a.at,
+      },
+      { merge: true },
+    );
+  }
+  await setDoc(mark, { at: Date.now(), rooms: games.map((x) => x.code) });
+  return `${agg.size} duplas importadas`;
+}
+
+async function backfillRealPlayers(): Promise<string> {
   const mark = doc(db, 'config', 'realBackfill');
   if ((await getDoc(mark)).exists()) return 'já importado';
   const snap = await getDocs(collection(db, COLL));
