@@ -494,7 +494,8 @@ export async function recordBotGame(uid: string, p: { name: string; avatar: stri
 }
 
 export async function fetchRanking(kind: RankKind, max = 30, mode: RankMode = 'online'): Promise<RankRow[]> {
-  const coll = mode === 'bots' ? BOT_PLAYERS : mode === 'reais' ? (kind === 'pairs' ? REAL_PAIRS : REAL) : kind === 'pairs' ? PAIRS : PLAYERS;
+  // a aba Duplas (dentro de Duplas reais) mostra o histórico de duplas de sempre (kozelPairs)
+  const coll = mode === 'bots' ? BOT_PLAYERS : kind === 'pairs' ? PAIRS : mode === 'reais' ? REAL : PLAYERS;
   const field = kind === 'losers' ? 'losses' : kind === 'games' ? 'games' : 'wins';
   const snap = await getDocs(query(collection(db, coll), orderBy(field, 'desc'), limit(max)));
   return snap.docs
