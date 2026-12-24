@@ -12,6 +12,8 @@ import { showEndGameAd } from '../ads';
 import { layoutChain, TileRect } from '../chainLayout';
 import { Action, canPlay, doublesIn, fitSides, GameState, handOf, hi, isBot, lo, Placed, playableSides, Side, sideOf, Tile as TileT } from '../engine';
 import { Room, TURN_SECONDS } from '../online';
+import { STICKERS } from '../stickers';
+import { Image } from 'react-native';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
 
@@ -243,7 +245,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
     const la = g.lastAction;
     if (la && la.type === 'pass' && la.seat === seat && now - moveSeenAt < 2200) return <Bubble kind="pass" text="" />;
     const b = room.bubbles?.[g.players[seat].uid];
-    if (b && now - b.at < 3500 && (!muted || seat === me)) return <Bubble kind={EMOJIS.includes(b.text) ? 'emoji' : 'phrase'} text={b.text} />;
+    if (b && now - b.at < 3500 && (!muted || seat === me)) return <Bubble kind={EMOJIS.includes(b.text) || !!STICKERS[b.text] ? 'emoji' : 'phrase'} text={b.text} />;
     return null;
   }
 
@@ -645,6 +647,11 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
             {EMOJIS.map((e) => (
               <Pressable key={e} onPress={() => (onBubble(e), setPanel(null))} style={{ padding: 6 }}>
                 <Text style={{ fontSize: H * 0.07 }}>{e}</Text>
+              </Pressable>
+            ))}
+            {Object.keys(STICKERS).map((k) => (
+              <Pressable key={k} onPress={() => (onBubble(k), setPanel(null))} style={{ padding: 4 }}>
+                <Image source={STICKERS[k]} style={{ width: H * 0.12, height: H * 0.11 }} resizeMode="contain" />
               </Pressable>
             ))}
           </View>

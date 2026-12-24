@@ -1,7 +1,8 @@
 // Avatar + plaquinha do jogador (equipe, nome, placar), contador de peças,
 // cronômetro de jogada e balões (PASSOU / emoji / frase).
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { STICKERS } from '../stickers';
 import Svg, { Circle } from 'react-native-svg';
 import FaceAvatar, { avatarById } from './avatars';
 import { RaioCross } from './Raio';
@@ -119,6 +120,12 @@ export function Bubble({ text, kind }: { text: string; kind: 'pass' | 'emoji' | 
         <View style={styles.passBox}>
           <Text style={styles.passTxt}>✋ PASSOU</Text>
         </View>
+      </View>
+    );
+  if (STICKERS[text])
+    return (
+      <View style={{ width: 190, alignItems: 'flex-start' }}>
+        <Image source={STICKERS[text]} style={{ width: 84, height: 76 }} resizeMode="contain" />
       </View>
     );
   return (
