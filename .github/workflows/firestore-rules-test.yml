@@ -2,7 +2,7 @@ name: Testar regras do Firestore (emulador)
 on:
   push:
     branches: ['qa/**']
-    paths: ['firestore.rules', 'test/rules/**', '.github/workflows/firestore-rules-test.yml']
+    paths: ['firestore.rules', 'firestore.strict.rules', 'test/rules/**', '.github/workflows/firestore-rules-test.yml']
   workflow_dispatch:
 jobs:
   rules:
@@ -20,7 +20,7 @@ jobs:
       - name: Emulador + testes
         run: |
           cp test/rules/rules.test.mjs /tmp/rt/
-          cp firestore.rules /tmp/rt/
+          cp firestore.rules firestore.strict.rules /tmp/rt/
           cd /tmp/rt
           echo '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"port":8080}}}' > firebase.json
-          npx firebase emulators:exec --only firestore --project demo-clube "node rules.test.mjs"
+          npx firebase emulators:exec --only firestore --project demo-clube "RULES=firestore.rules node rules.test.mjs && RULES=firestore.strict.rules node rules.test.mjs"

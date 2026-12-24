@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Salas do Kozel: qualquer usuário logado (inclusive anônimo) lê e joga.
+    match /kozelRooms/{code} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.hostUid == request.auth.uid;
+      allow update: if request.auth != null
+                    && request.auth.uid in resource.data.playerUids
+                    || (request.auth != null && resource.data.status == 'lobby'
+                        && resource.data.playerUids.size() < resource.data.capacity)
+                    // voltar para a própria cadeira de outro aparelho (troca o "crachá", mesmo nº de jogadores)
+                    || (request.auth != null && request.auth.uid in request.resource.data.playerUids
+                        && request.resource.data.playerUids.size() == resource.data.playerUids.size());
+      allow delete: if request.auth != null
+                    && (request.auth.uid in resource.data.playerUids
+                        || resource.data.playerUids.size() == 0); // mesa vazia vencida
+    }
+
+    // ---------- Rankings online (QA DOM-01) ----------
+    // Só aceita gravar resultado na MESMA transação em que a mesa (lastRoom) passa a
+    // "gameOver", por alguém que está na mesa, somando exatamente +1 jogo (vitória OU
+    // derrota). Assim não dá para inventar pontos nem duplicar ao recarregar/reconectar.
+    function roomAfter(d) { return getAfter(/databases/$(database)/documents/kozelRooms/$(d.lastRoom)); }
+    function roomBefore(d) { return get(/databases/$(database)/documents/kozelRooms/$(d.lastRoom)); }
+    function old(f) { return resource == null ? 0 : resource.data.get(f, 0); }
+    function step(f) {
+      return request.resource.data[f] is int
+        && (request.resource.data[f] == old(f) || request.resource.data[f] == old(f) + 1);
+    }
+    function legitResult() {
+      let d = request.resource.data;
+      return request.auth != null
+        && d.lastRoom is string
+        && exists(/databases/$(database)/documents/kozelRooms/$(d.lastRoom))
+        && roomAfter(d).data.game.phase == 'gameOver'
+        && roomBefore(d).data.game.phase != 'gameOver'
+        && request.auth.uid in roomAfter(d).data.playerUids
+        && d.games == old('games') + 1
+        && step('wins') && step('losses')
+        && d.wins + d.losses == old('wins') + old('losses') + 1
+        && step('lambretasDadas') && step('lambretasLevadas');
+    }
+    // Ranking individual: todos leem; resultado só por partida válida; cada um pode apagar o seu
+    match /kozelPlayers/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if legitResult() && uid in roomAfter(request.resource.data).data.playerUids;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    // Ranking — Duplas Reais (2X2 só com 4 pessoas, sem bot): mesmas travas
+    match /kozelRealPlayers/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if legitResult() && uid in roomAfter(request.resource.data).data.playerUids;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    // Ranking contra bots: todos leem; cada um grava só o próprio
+    match /kozelBotPlayers/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Quem concluiu o Curso Dominó: todos leem; cada um grava só o próprio
+    match /kozelCourse/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /kozelPairs/{pair} {
+      allow read: if request.auth != null;
+      allow create, update: if legitResult()
+        && request.resource.data.uids is list && request.resource.data.uids.size() == 2
+        && request.resource.data.uids[0] in roomAfter(request.resource.data).data.playerUids
+        && request.resource.data.uids[1] in roomAfter(request.resource.data).data.playerUids
+        && pair == request.resource.data.uids[0] + '__' + request.resource.data.uids[1];
+      allow delete: if request.auth != null && request.auth.uid in resource.data.uids;
+    }
+
+    // Painel do administrador: cada aparelho escreve só o próprio registro;
+    // só a conta Google do administrador lê a lista de todos.
+    match /kozelUsers/{uid} {
+      allow read: if request.auth != null && request.auth.token.email == 'alexandre.almeida406@gmail.com';
+      allow create, update, delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Textos editáveis (frases da mesa, lambretinha, aviso): todos leem; o app só
+    // consegue CRIAR o documento na 1ª vez. Mudanças: pelo console do Firebase.
+    match /config/{doc} {
+      allow read: if true;
+      allow create: if request.auth != null;
+      allow update, delete: if false;
+    }
+  }
+}

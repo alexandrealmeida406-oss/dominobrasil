@@ -676,8 +676,9 @@ export async function deleteMyData(uid: string): Promise<void> {
     } catch {
       try {
         await deleteDoc(doc(db, c, uid));
-      } catch {
-        fail.push(c);
+      } catch (e: any) {
+        // coleção nova (Duplas Reais) pode não estar liberada em regras antigas: não há o que apagar
+        if (!(c === REAL && e?.code === 'permission-denied')) fail.push(c);
       }
     }
   }

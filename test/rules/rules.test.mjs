@@ -6,9 +6,11 @@ import { doc, setDoc, writeBatch, increment, deleteDoc, getDoc } from 'firebase/
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-clube',
-  firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+  firestore: { rules: readFileSync(process.env.RULES || 'firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
 });
 const P = ['ana', 'bia', 'caio', 'duda'];
+const STRICT = process.env.RULES === 'firestore.strict.rules';
+console.log('Regras:', process.env.RULES || 'firestore.rules', STRICT ? '(definitivas)' : '(transição)');
 let pass = 0, fail = 0;
 async function t(name, fn) {
   try { await fn(); pass++; console.log('PASS', name); } catch (e) { fail++; console.log('FAIL', name, '-', e?.message ?? e); }
@@ -109,6 +111,17 @@ await t('revanche: nova partida na mesma mesa soma de novo', async () => {
   b.update(doc(f, 'kozelRooms', 'R1'), { 'game.phase': 'gameOver' });
   b.set(doc(f, 'kozelPlayers', 'ana'), res('R1', false), { merge: true });
   await assertSucceeds(b.commit());
+});
+
+// 8) versões antigas do app (sem lastRoom): aceitas só na transição
+await t(STRICT ? 'formato antigo (sem lastRoom) é recusado nas regras definitivas' : 'formato antigo (sem lastRoom) ainda é aceito na transição', async () => {
+  const { lastRoom, ...old } = res('R9', true);
+  const w = setDoc(doc(db('ana'), 'kozelPlayers', 'ana'), old, { merge: true });
+  await (STRICT ? assertFails(w) : assertSucceeds(w));
+});
+await t('Duplas Reais nunca aceita o formato antigo', async () => {
+  const { lastRoom, ...old } = res('R9', true);
+  await assertFails(setDoc(doc(db('ana'), 'kozelRealPlayers', 'ana'), old, { merge: true }));
 });
 
 await env.cleanup();
