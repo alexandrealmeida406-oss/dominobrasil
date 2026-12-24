@@ -28,7 +28,7 @@ interface Props {
   course?: boolean; // Curso Dominó: sem relógio, nada acontece sozinho (o professor conduz)
 }
 
-const EMOJIS = ['👍', '😂', '😎', '😡', '😭', '🤔', '😱', '👏', '🙏', '🔥', '🎉', '❤️', '🛵', '🤭', '🤦']; // 🛵 lambretinha · 🤭 foi mal · 🤦 vacilei
+const EMOJIS = ['👍', '😂', '😎', '😡', '😭', '🤔', '😱', '👏', '🙏', '🔥', '🎉', '❤️', '🛵', '🤭', '🤦', '🥺🙏']; // 🛵 lambretinha · 🤭 foi mal · 🤦 vacilei · 🥺🙏 desculpa aí
 
 type Pt = { x: number; y: number };
 
