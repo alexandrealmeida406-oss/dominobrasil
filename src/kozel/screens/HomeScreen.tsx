@@ -42,6 +42,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
+  const [cardY, setCardY] = useState(0); // onde o cartão começa (para não invadir a barra de baixo)
   const [photo, setPhoto] = useState(defaultPhoto ?? '');
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
@@ -173,8 +174,8 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
       </View>
 
       {/* cartão do modo */}
-      <View style={{ alignItems: 'center', marginTop: H * 0.02 }}>
-        <View style={[styles.modeCard, { width: W * 0.27, minWidth: 200, height: H * 0.47 + (onCourse ? (H < 520 ? H * 0.05 : H * 0.1) : 0) }]}>
+      <View style={{ alignItems: 'center', marginTop: H * 0.02 }} onLayout={(e) => setCardY(e.nativeEvent.layout.y)}>
+        <View style={[styles.modeCard, { width: W * 0.27, minWidth: 200, height: Math.min(H * 0.47 + (onCourse ? (H < 520 ? H * 0.05 : H * 0.1) : 0), cardY ? H * 0.73 - cardY - 8 : 9999) }]}>
           {/* logo do Clube (fundo transparente) no centro do menu */}
           <Image source={LOGO} style={styles.logo} resizeMode="contain" />
           {/* aviso dentro do cartão (antes flutuava por cima do botão do curso) */}
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
   smallBtn: { marginLeft: 8, backgroundColor: '#2f8fe6', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 3, borderBottomColor: '#1a5fa6' },
   smallBtnTxt: { color: '#fff', fontWeight: '900' },
   modeCard: { backgroundColor: 'rgba(6,44,58,0.92)', borderRadius: 12, borderWidth: 3, borderColor: '#e2b23f', alignItems: 'center', overflow: 'visible' },
-  logo: { width: '96%', flex: 1, marginTop: 6 },
+  logo: { width: '96%', flex: 1, minHeight: 40, marginTop: 6 },
   art: { width: '86%', flex: 1, marginTop: 8, borderRadius: 8, backgroundColor: '#1d7a3c', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 3, borderColor: '#6e3a1c' },
   ribbon: { width: '112%', backgroundColor: '#e2b23f', paddingVertical: 6, alignItems: 'center', borderWidth: 2, borderColor: '#8a6410', marginTop: -10, borderRadius: 4 },
   ribbonTxt: { color: '#04212c', fontWeight: '900', fontSize: 17, letterSpacing: 0.5 },
