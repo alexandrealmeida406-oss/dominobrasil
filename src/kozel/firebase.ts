@@ -88,7 +88,7 @@ export function handoffCodeFromUrl(): string | null {
 }
 
 function randomCode(): string {
-  const a = new Uint8Array(18);
+  const a = new Uint8Array(24); // 24 letras: a regra do Firestore exige 20+
   crypto.getRandomValues(a);
   return Array.from(a, (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[b % 56]).join('');
 }
@@ -114,7 +114,11 @@ async function signInViaSafari(onWaiting?: (msg: string) => void): Promise<Fireb
   const me = await ensureSignedIn();
   const code = randomCode();
   const ref = doc(db, 'kozelLogin', code);
-  await setDoc(ref, { owner: me.uid, createdAt: Date.now() });
+  try {
+    await setDoc(ref, { owner: me.uid, createdAt: Date.now() });
+  } catch (e: any) {
+    throw new Error(`Não consegui preparar o login (etapa 1: ${e?.code ?? e?.message}). Tente de novo.`);
+  }
   const url = `${window.location.origin}/?entrar=${code}`;
   // abre o Safari de verdade (fora do atalho); se o iPhone não aceitar, abre na própria janela
   window.location.href = 'x-safari-' + url;
@@ -134,14 +138,16 @@ async function signInViaSafari(onWaiting?: (msg: string) => void): Promise<Fireb
           resolve(t);
         }
       },
-      (e) => {
+      (e: any) => {
         clearTimeout(timer);
-        reject(e);
+        reject(new Error(`Não consegui receber o login do Safari (etapa 2: ${e?.code ?? e?.message}). Tente de novo.`));
       },
     );
   });
   try {
     return await finishWithGoogleIdToken(idToken);
+  } catch (e: any) {
+    throw new Error(`Recebi o login do Safari mas não consegui entrar (etapa 3: ${e?.code ?? e?.message}).`);
   } finally {
     deleteDoc(ref).catch(() => {});
   }
@@ -163,8 +169,8 @@ export async function completeSafariHandoff(code: string): Promise<void> {
   if (!idToken) throw new Error('O Google não devolveu o login. Tente de novo.');
   try {
     await updateDoc(doc(db, 'kozelLogin', code), { idToken, at: Date.now() });
-  } catch {
-    throw new Error('Esse pedido de login expirou. Volte ao app e toque em "Entrar com Google" de novo.');
+  } catch (e: any) {
+    throw new Error(`Esse pedido de login expirou ou já foi usado (etapa S: ${e?.code ?? e?.message}). Volte ao app e toque em "Entrar com Google" de novo.`);
   }
 }
 
