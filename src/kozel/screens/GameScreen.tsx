@@ -650,8 +650,8 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
               </Pressable>
             ))}
             {Object.keys(STICKERS).map((k) => (
-              <Pressable key={k} onPress={() => (onBubble(k), setPanel(null))} style={{ padding: 4 }}>
-                <Image source={STICKERS[k]} style={{ width: H * 0.12, height: H * 0.11 }} resizeMode="contain" />
+              <Pressable key={k} onPress={() => (onBubble(k), setPanel(null))} style={{ padding: 6 }}>
+                <Image source={STICKERS[k]} style={{ width: H * 0.08, height: H * 0.072 }} resizeMode="contain" />
               </Pressable>
             ))}
           </View>

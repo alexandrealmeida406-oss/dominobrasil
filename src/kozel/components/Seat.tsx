@@ -125,7 +125,9 @@ export function Bubble({ text, kind }: { text: string; kind: 'pass' | 'emoji' | 
   if (STICKERS[text])
     return (
       <View style={{ width: 190, alignItems: 'flex-start' }}>
-        <Image source={STICKERS[text]} style={{ width: 84, height: 76 }} resizeMode="contain" />
+        <View style={[styles.bubble, { paddingHorizontal: 6, paddingVertical: 2 }]}>
+          <Image source={STICKERS[text]} style={{ width: 40, height: 36 }} resizeMode="contain" />
+        </View>
       </View>
     );
   return (
