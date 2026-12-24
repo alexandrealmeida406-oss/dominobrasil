@@ -88,7 +88,11 @@ export default function App() {
   useEffect(() => {
     const keep = () => activateKeepAwakeAsync('clube').catch(() => {});
     keep();
-    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (Platform.OS !== 'web') {
+      const sub = AppState.addEventListener('change', (st) => st === 'active' && keep());
+      return () => sub.remove();
+    }
+    if (typeof document === 'undefined') return;
     const onVis = () => document.visibilityState === 'visible' && keep();
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
@@ -230,6 +234,9 @@ export default function App() {
       vis?.remove();
     };
   }, []);
+  useEffect(() => {
+    if (Platform.OS === 'android') NavigationBar.setVisibilityAsync('hidden').catch(() => {});
+  }, [ranking, club, course, local, admin, code]);
 
   // perfil atual sempre à mão (para quando o login do Safari termina depois do iPhone recarregar o atalho)
   const profileRef = useRef<Profile>({ name: '', avatar: 'a1', photo: '' });
@@ -466,6 +473,7 @@ export default function App() {
   if (club)
     return (
       <>
+        <StatusBar hidden />
         <ClubScreen onBack={() => setClub(false)} />
         <ExitApp />
       </>
@@ -486,12 +494,25 @@ export default function App() {
   if (ranking)
     return (
       <>
+        <StatusBar hidden />
         <RankingScreen uid={uid} onBack={() => setRanking(false)} />
         <ExitApp />
       </>
     );
-  if (course) return <CourseScreen name={course.name} avatar={course.avatar} photo={course.photo} uid={uid} onExit={() => setCourse(null)} />;
-  if (local) return <LocalGame name={name || 'Você'} avatar={avatar} photo={photo} opt={local} uid={uid} onExit={() => setLocal(null)} />;
+  if (course)
+    return (
+      <>
+        <StatusBar hidden />
+        <CourseScreen name={course.name} avatar={course.avatar} photo={course.photo} uid={uid} onExit={() => setCourse(null)} />
+      </>
+    );
+  if (local)
+    return (
+      <>
+        <StatusBar hidden />
+        <LocalGame name={name || 'Você'} avatar={avatar} photo={photo} opt={local} uid={uid} onExit={() => setLocal(null)} />
+      </>
+    );
 
   const needLogin = profileLoaded && choice !== undefined && gateNeeded && uid;
   if (needLogin) {

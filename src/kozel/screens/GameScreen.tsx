@@ -672,7 +672,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
           </ScrollView>
         </View>
       )}
-      <Modal transparent visible={panel === 'menu'} animationType="fade" supportedOrientations={['landscape']}>
+      <Modal transparent visible={panel === 'menu'} animationType="fade" supportedOrientations={['landscape']} statusBarTranslucent navigationBarTranslucent>
         <Pressable style={styles.menuBg} onPress={() => setPanel(null)}>
           <View style={styles.menu}>
             <Text style={styles.menuTitle}>{room.code === 'BOTS' ? 'Partida contra bots' : `Mesa ${room.code}`}</Text>

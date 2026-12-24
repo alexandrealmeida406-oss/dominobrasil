@@ -287,7 +287,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
       </View>
 
       {/* escolha de avatar */}
-      <Modal transparent visible={picker} animationType="fade" supportedOrientations={['landscape']}>
+      <Modal transparent visible={picker} animationType="fade" supportedOrientations={['landscape']} statusBarTranslucent navigationBarTranslucent>
         <Pressable style={styles.pickBg} onPress={() => setPicker(false)}>
           <View style={[styles.pickBox, { width: W * 0.62 }]}>
             <Text style={styles.pickTitle}>Escolha seu avatar</Text>
