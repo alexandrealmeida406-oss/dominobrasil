@@ -3,7 +3,7 @@
 // atualizações, então nunca é sobrescrito).
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
-import { initializeFirestore, getFirestore, Firestore } from 'firebase/firestore';
+import { initializeFirestore, getFirestore, Firestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { firebaseConfig } from './firebaseConfig';
@@ -69,9 +69,109 @@ export function watchUser(cb: (u: FirebaseAuth.User | null) => void): () => void
   return FirebaseAuth.onAuthStateChanged(auth, cb);
 }
 
-export async function signInWithGoogle(): Promise<FirebaseAuth.User> {
+// ---------- iPhone: atalho da tela inicial ----------
+// No atalho (PWA) o iPhone abre o Google numa janela sem a sua conta, e o Google recusa
+// ("dispositivo não reconhecido"). Então o login acontece no Safari, onde o Google já te
+// conhece, e volta para o atalho por um "bilhete" de uso único no Firestore (kozelLogin).
+export function isIosHomeScreenApp(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = (navigator as any).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+  return ios && !!standalone;
+}
+
+/** Código do bilhete quando o Safari foi aberto pelo atalho (…/?entrar=CODIGO). */
+export function handoffCodeFromUrl(): string | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+  const c = new URLSearchParams(window.location.search).get('entrar');
+  return c && /^[A-Za-z0-9]{20,40}$/.test(c) ? c : null;
+}
+
+function randomCode(): string {
+  const a = new Uint8Array(18);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'[b % 56]).join('');
+}
+
+async function finishWithGoogleIdToken(idToken: string): Promise<FirebaseAuth.User> {
+  const cred = FirebaseAuth.GoogleAuthProvider.credential(idToken);
+  const current = auth.currentUser;
+  if (current && current.isAnonymous) {
+    try {
+      const r = await FirebaseAuth.linkWithCredential(current, cred);
+      const g = googleInfo(r.user);
+      await FirebaseAuth.updateProfile(r.user, { displayName: g.name || null, photoURL: g.photo || null }).catch(() => {});
+      return r.user;
+    } catch (e: any) {
+      if (e?.code !== 'auth/credential-already-in-use' && e?.code !== 'auth/email-already-in-use') throw e;
+    }
+  }
+  return (await FirebaseAuth.signInWithCredential(auth, cred)).user;
+}
+
+/** No atalho do iPhone: abre o Safari para entrar com Google e espera o bilhete voltar. */
+async function signInViaSafari(onWaiting?: (msg: string) => void): Promise<FirebaseAuth.User> {
+  const me = await ensureSignedIn();
+  const code = randomCode();
+  const ref = doc(db, 'kozelLogin', code);
+  await setDoc(ref, { owner: me.uid, createdAt: Date.now() });
+  const url = `${window.location.origin}/?entrar=${code}`;
+  // abre o Safari de verdade (fora do atalho); se o iPhone não aceitar, abre na própria janela
+  window.location.href = 'x-safari-' + url;
+  onWaiting?.('📲 Abrimos o Safari: toque em "Entrar com Google" lá e depois volte para cá.');
+  const idToken = await new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error('Não recebi o login do Safari. Tente de novo (ou abra clubedodomino.com.br no Safari).'));
+    }, 4 * 60_000);
+    const stop = onSnapshot(
+      ref,
+      (snap) => {
+        const t = snap.data()?.idToken;
+        if (t) {
+          clearTimeout(timer);
+          stop();
+          resolve(t);
+        }
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+  try {
+    return await finishWithGoogleIdToken(idToken);
+  } finally {
+    deleteDoc(ref).catch(() => {});
+  }
+}
+
+/** No Safari aberto pelo atalho: entra com Google e entrega o bilhete para o atalho. */
+export async function completeSafariHandoff(code: string): Promise<void> {
+  const provider = new FirebaseAuth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  let r: FirebaseAuth.UserCredential;
+  try {
+    r = await (FirebaseAuth as any).signInWithPopup(auth, provider);
+  } catch (e: any) {
+    if (e?.code === 'auth/popup-closed-by-user' || e?.code === 'auth/cancelled-popup-request') throw new Error('Login cancelado.');
+    if (e?.code === 'auth/popup-blocked') throw new Error('O Safari bloqueou a janela do Google. Toque no botão de novo.');
+    throw new Error('Não consegui entrar com o Google (' + (e?.code ?? e?.message) + ')');
+  }
+  const idToken = FirebaseAuth.GoogleAuthProvider.credentialFromResult(r)?.idToken;
+  if (!idToken) throw new Error('O Google não devolveu o login. Tente de novo.');
+  try {
+    await updateDoc(doc(db, 'kozelLogin', code), { idToken, at: Date.now() });
+  } catch {
+    throw new Error('Esse pedido de login expirou. Volte ao app e toque em "Entrar com Google" de novo.');
+  }
+}
+
+export async function signInWithGoogle(onWaiting?: (msg: string) => void): Promise<FirebaseAuth.User> {
   if (!googleLoginAvailable) throw new Error('Login com Google ainda não está disponível no app. Use "Jogar sem conta".');
   if (Platform.OS !== 'web') return signInWithGoogleNative();
+  if (isIosHomeScreenApp()) return signInViaSafari(onWaiting);
   const A = FirebaseAuth as any;
   const provider = new FirebaseAuth.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });

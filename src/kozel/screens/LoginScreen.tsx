@@ -41,7 +41,7 @@ export default function LoginScreen({ busy, error, onGoogle, onGuest }: Props) {
             <Text style={styles.guestTxt}>Jogar como visitante</Text>
           </Pressable>
           <Text style={styles.note}>Sem conta — o histórico fica só neste aparelho</Text>
-          {error && <Text style={styles.error}>{error}</Text>}
+          {error && <Text style={[styles.error, error.startsWith('📲') && { color: '#ffe38a' }]}>{error}</Text>}
         </View>
       </View>
     </View>

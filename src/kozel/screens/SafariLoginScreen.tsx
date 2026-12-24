@@ -1,0 +1,75 @@
+// Safari aberto pelo atalho da tela inicial do iPhone (…/?entrar=CODIGO): a pessoa entra com
+// Google aqui (onde o Google já conhece o aparelho) e o login volta sozinho para o atalho.
+import React, { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import ClubLogo from '../components/ClubLogo';
+import { completeSafariHandoff } from '../firebase';
+
+export default function SafariLoginScreen({ code, onSkip }: { code: string; onSkip: () => void }) {
+  const { width: W, height: H } = useWindowDimensions();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const logo = Math.min(H * 0.55, W * 0.32, 260);
+
+  async function go() {
+    setBusy(true);
+    setError(null);
+    try {
+      await completeSafariHandoff(code);
+      setDone(true);
+    } catch (e: any) {
+      setError(e?.message ?? String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={styles.root}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ marginRight: W * 0.05 }}>
+          <ClubLogo size={logo} />
+        </View>
+        <View style={{ width: Math.min(W * 0.45, 360) }}>
+          {done ? (
+            <>
+              <Text style={styles.title}>Pronto! ✅</Text>
+              <Text style={styles.sub}>Pode fechar o Safari e voltar para o app Clube do Dominó da tela inicial — você já vai estar logado.</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.title}>Entrar no app</Text>
+              <Text style={styles.sub}>Toque abaixo para entrar com Google. Depois é só voltar para o Clube do Dominó da tela inicial.</Text>
+              <Pressable disabled={busy} onPress={go} style={[styles.google, busy && { opacity: 0.6 }]}>
+                {busy ? (
+                  <ActivityIndicator color="#4285F4" />
+                ) : (
+                  <>
+                    <Text style={styles.googleG}>G</Text>
+                    <Text style={styles.googleTxt}>Entrar com Google</Text>
+                  </>
+                )}
+              </Pressable>
+              {error && <Text style={styles.error}>{error}</Text>}
+              <Pressable onPress={onSkip} hitSlop={8} style={{ marginTop: 14 }}>
+                <Text style={styles.skip}>Jogar aqui no Safari</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#021a24', alignItems: 'center', justifyContent: 'center' },
+  title: { color: '#fff', fontSize: 28, fontWeight: '900' },
+  sub: { color: '#e5c9ef', fontSize: 14, marginTop: 4, marginBottom: 16, lineHeight: 20 },
+  google: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderRadius: 10, paddingVertical: 12, borderBottomWidth: 3, borderBottomColor: '#c9c9d2' },
+  googleG: { color: '#4285F4', fontWeight: '900', fontSize: 20, marginRight: 8 },
+  googleTxt: { color: '#3c4043', fontWeight: '800', fontSize: 16 },
+  error: { color: '#ff8a80', fontSize: 12, marginTop: 10, textAlign: 'center' },
+  skip: { color: '#b9b0cf', fontSize: 13, textAlign: 'center', textDecorationLine: 'underline' },
+});

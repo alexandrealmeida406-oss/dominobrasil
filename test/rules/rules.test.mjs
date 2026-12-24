@@ -2,7 +2,7 @@
 // Não tocam no Firebase de verdade.
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, writeBatch, increment, deleteDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, writeBatch, increment, deleteDoc, getDoc } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-clube',
@@ -134,6 +134,18 @@ await t('importação antiga: só o administrador grava em Duplas Reais', async 
   const fake = env.authenticatedContext('x', { email: 'alexandre.almeida406@gmail.com', email_verified: false }).firestore();
   await assertFails(setDoc(doc(fake, 'kozelRealPlayers', 'x'), { name: 'x', games: 99 }, { merge: true }));
   await assertFails(setDoc(doc(db('zé'), 'config', 'realBackfill2'.slice(0, 12)), { at: 1 }));
+});
+
+// 10) bilhete de login do iPhone (atalho → Safari)
+await t('bilhete de login: só o dono lê; Safari preenche uma vez; ninguém lê o dos outros', async () => {
+  const code = 'abcdefghijklmnopqrstuvwxyz';
+  await assertSucceeds(setDoc(doc(db('pwa'), 'kozelLogin', code), { owner: 'pwa', createdAt: Date.now() }));
+  await assertFails(setDoc(doc(db('pwa'), 'kozelLogin', 'curto'), { owner: 'pwa', createdAt: Date.now() }));
+  await assertFails(getDoc(doc(db('safari'), 'kozelLogin', code)));
+  await assertSucceeds(updateDoc(doc(db('safari'), 'kozelLogin', code), { idToken: 'tok', at: 1 }));
+  await assertFails(updateDoc(doc(db('ladrao'), 'kozelLogin', code), { idToken: 'outro', at: 2 }));
+  await assertSucceeds(getDoc(doc(db('pwa'), 'kozelLogin', code)));
+  await assertSucceeds(deleteDoc(doc(db('pwa'), 'kozelLogin', code)));
 });
 
 await env.cleanup();

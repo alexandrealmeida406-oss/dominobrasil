@@ -3,7 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi também no Android novo (tela cheia)
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
+import { deleteAccount, ensureSignedIn, googleInfo, googleLoginAvailable, handoffCodeFromUrl, isGoogleUser, signInWithGoogle, signOutGoogle, watchUser } from './src/kozel/firebase';
+import SafariLoginScreen from './src/kozel/screens/SafariLoginScreen';
 import { botAction, botRedealChoice, isBot, Player } from './src/kozel/engine';
 import {
   fillWithBots,
@@ -51,6 +52,8 @@ import ExitApp from './src/kozel/components/ExitApp';
 import { initAds } from './src/kozel/ads';
 
 export default function App() {
+  // Safari aberto pelo atalho do iPhone para entrar com Google (antes de tudo)
+  const [handoff, setHandoff] = useState<string | null>(() => handoffCodeFromUrl());
   const [uid, setUid] = useState<string | null>(null);
   const [google, setGoogle] = useState<{ name: string; email: string; photo: string } | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
@@ -211,7 +214,8 @@ export default function App() {
 
   async function loginGoogle(current: Profile) {
     await run(async () => {
-      const g = googleInfo(await signInWithGoogle());
+      const g = googleInfo(await signInWithGoogle((m) => setError(m)));
+      setError(null);
       // com Google, a foto da conta entra no lugar do avatar (o jogador ainda pode trocar depois)
       const p: Profile = {
         name: g.name.split(' ')[0].slice(0, 14) || current.name.trim(), // 1º nome do Google; o apelido continua editável
@@ -390,6 +394,19 @@ export default function App() {
       <>
         <ClubScreen onBack={() => setClub(false)} />
         <ExitApp />
+      </>
+    );
+  if (handoff)
+    return (
+      <>
+        <StatusBar hidden />
+        <SafariLoginScreen
+          code={handoff}
+          onSkip={() => {
+            setHandoff(null);
+            if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
+          }}
+        />
       </>
     );
   if (ranking)

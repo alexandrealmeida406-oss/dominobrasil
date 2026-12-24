@@ -79,6 +79,18 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid in resource.data.uids;
     }
 
+    // Login do atalho do iPhone pelo Safari: bilhete de uso único. Só quem criou lê;
+    // qualquer pessoa logada (o Safari, já com Google) preenche UMA vez o idToken.
+    match /kozelLogin/{code} {
+      allow create: if request.auth != null && code.size() >= 20
+        && request.resource.data.keys().hasOnly(['owner', 'createdAt'])
+        && request.resource.data.owner == request.auth.uid;
+      allow read, delete: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow update: if request.auth != null && !('idToken' in resource.data)
+        && request.time.toMillis() - resource.data.createdAt < 15 * 60 * 1000
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['idToken', 'at']);
+    }
+
     // Painel do administrador: cada aparelho escreve só o próprio registro;
     // só a conta Google do administrador lê a lista de todos.
     match /kozelUsers/{uid} {
