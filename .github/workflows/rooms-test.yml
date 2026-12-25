@@ -1,0 +1,26 @@
+name: Testar mesas online (emulador)
+on:
+  push:
+    branches: ['qa/**']
+    paths: ['src/kozel/online.ts', 'test/rooms/**', '.github/workflows/rooms-test.yml']
+  workflow_dispatch:
+jobs:
+  rooms:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Ferramentas do teste (só neste job)
+        run: |
+          mkdir -p /tmp/rt && cd /tmp/rt && npm init -y >/dev/null
+          npm i firebase-tools@14 firebase@11 >/dev/null
+      - name: Emulador + cenários
+        run: |
+          cp test/rooms/*.mjs /tmp/rt/
+          cd /tmp/rt
+          printf 'rules_version = "2";\nservice cloud.firestore { match /databases/{db}/documents { match /{d=**} { allow read, write: if true; } } }\n' > open.rules
+          echo '{"firestore":{"rules":"open.rules"},"emulators":{"firestore":{"port":8080}}}' > firebase.json
+          npx firebase emulators:exec --only firestore --project demo-clube "node rooms.test.mjs"
