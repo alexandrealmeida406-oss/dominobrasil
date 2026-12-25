@@ -622,7 +622,7 @@ export async function fillWithBots(code: string, uid: string): Promise<void> {
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(roomRef(code));
     const room = snap.data() as Room;
-    if (room.hostUid !== uid) throw new Error('Só o dono da mesa pode chamar bots.');
+    if (!room.playerUids.includes(uid)) throw new Error('Você não está nesta mesa.');
     if (room.status !== 'lobby') return;
     let players = [...room.players];
     const bots = pickBots(room.capacity - players.length, players.map((p) => p.avatar ?? ''));
