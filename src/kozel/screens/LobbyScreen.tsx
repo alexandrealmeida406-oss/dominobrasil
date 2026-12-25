@@ -12,6 +12,7 @@ interface Props {
   error: string | null;
   onLeave: () => void;
   onFillBots: () => void;
+  onInvite?: () => void; // mandou o convite: vira mesa de amigos
   onExpired?: () => void; // (sem uso: mesa com alguém dentro espera sem prazo)
 }
 
@@ -29,7 +30,7 @@ async function inviteWhatsApp(code: string) {
   }
 }
 
-export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onExpired }: Props) {
+export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onInvite, onExpired }: Props) {
 
   const { width: W, height: H } = useWindowDimensions();
   const cap = room.capacity;
@@ -74,7 +75,7 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onE
           <Text style={styles.prizeSmall}>  · raio de {room.target}</Text>
         </View>
         {room.players.length < cap && (
-          <Pressable onPress={() => inviteWhatsApp(room.code)} style={styles.wa}>
+          <Pressable onPress={() => { onInvite?.(); inviteWhatsApp(room.code); }} style={styles.wa}>
             <Text style={styles.waTxt}>📲 CONVIDAR NO WHATSAPP</Text>
           </Pressable>
         )}

@@ -28,6 +28,8 @@ import {
   mergeIntoOlder,
   joinRoom,
   leaveRoom,
+  leaveOtherLobbies,
+  markInvited,
   rematch,
   voteRematch,
   Room,
@@ -256,6 +258,11 @@ export default function App() {
       else saveActiveRoom(null);
     });
   }, [ready]);
+  // uma mesa por vez: ao entrar numa mesa, sai de qualquer outra em que ainda estava esperando
+  useEffect(() => {
+    if (!code || !uid) return;
+    leaveOtherLobbies(uid, code).catch(() => {});
+  }, [code, uid]);
   // guarda a mesa desde que entrou (espera e partida); apaga quando a partida termina
   useEffect(() => {
     if (!code || !room) return;
@@ -275,9 +282,9 @@ export default function App() {
     setInvite(null);
     if (Platform.OS === 'web' && typeof window !== 'undefined') window.history.replaceState(null, '', '/');
     run(async () => {
-      await joinRoom(c, { uid, name, avatar, photo });
-      if (old) leaveRoom(old, uid).catch(() => {});
-      setCode(c);
+      const got = await joinRoom(c, { uid, name, avatar, photo });
+      if (old && old !== got) leaveRoom(old, uid).catch(() => {});
+      setCode(got);
     });
   }, [invite, uid, profileLoaded, choice, google, name, code, room?.status]);
 
@@ -397,12 +404,22 @@ export default function App() {
   // procuro uma mesa igual mais antiga para juntar (prioridade para gente de verdade)
   useEffect(() => {
     if (!room || room.status !== 'lobby' || !uid) return;
+    // voltou para o app (ex.: depois de mandar o convite no WhatsApp): avisa na hora que está aqui
+    const beat = () => heartbeat(room.code, uid).catch(() => {});
+    beat();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && beat());
+    const onVis = () => typeof document !== 'undefined' && document.visibilityState === 'visible' && beat();
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
     const id = setInterval(async () => {
-      heartbeat(room.code).catch(() => {});
+      heartbeat(room.code, uid).catch(() => {});
       const moved = await mergeIntoOlder(room, me()).catch(() => null);
       if (moved) setCode(moved);
     }, HEARTBEAT_INTERVAL);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      sub.remove();
+      if (Platform.OS === 'web' && typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+    };
   }, [room?.code, room?.status, room?.players.length, uid]);
 
   // ---- presença na partida: "estou aqui" a cada 15 s; ao fechar/ir pro fundo avisa na hora ----
@@ -708,8 +725,7 @@ export default function App() {
             run(async () => {
               if (!uid) throw new Error('Sem conexão com o servidor.');
               remember(p);
-              await joinRoom(c, { uid, ...p });
-              setCode(c);
+              setCode(await joinRoom(c, { uid, ...p }));
             })
           }
         />
@@ -720,6 +736,7 @@ export default function App() {
           error={error}
           onLeave={exit}
           onFillBots={() => run(() => fillWithBots(room.code, uid))}
+          onInvite={() => markInvited(room.code).catch(() => {})}
           onExpired={() => {
             closeExpiredRoom(room.code).catch(() => {});
             saveActiveRoom(null);

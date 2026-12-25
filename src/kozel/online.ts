@@ -37,6 +37,8 @@ export interface Room {
   rematchVotes?: Record<string, 'yes' | 'no'>; // votação da revanche no fim do raio
   aloneSince?: number | null; // (antigo, não usado)
   emptySince?: number | null; // mesa esperando que ficou SEM NINGUÉM desde quando
+  invited?: boolean; // alguém mandou o convite: mesa de amigos (sai da busca automática)
+  movedTo?: string | null; // a busca levou o dono para outra mesa: quem chegar pelo código vai para lá
 }
 
 // Mesa esperando que ficou sem ninguém (ex.: quem criou saiu): continua aberta por 5 minutos,
@@ -165,25 +167,38 @@ export async function createRoom(me: Player, opt: RoomOptions, isPublic = true):
 }
 
 /** Entra na mesa. Se ela encher, a partida começa na mesma transação. */
-export async function joinRoom(code: string, me: Player): Promise<void> {
+export async function joinRoom(code: string, me: Player, hops = 0): Promise<string> {
   const uid = me.uid;
   let expired = false;
+  let follow: string | null = null;
   await runTransaction(db, async (tx) => {
     expired = false;
+    follow = null;
     const snap = await tx.get(roomRef(code));
     if (!snap.exists()) throw new Error('Mesa não encontrada (pode ter sido encerrada).');
     const room = snap.data() as Room;
+    if (room.players.some((p) => p.uid === uid)) return;
+    // mesa vazia porque a busca levou o dono para outra: segue para lá (link/código antigo continua valendo)
+    if (room.status === 'lobby' && room.players.length === 0 && room.movedTo && hops < 3) {
+      follow = room.movedTo;
+      return;
+    }
     if (lobbyExpired(room)) {
       tx.delete(roomRef(code)); // mesa vazia há mais de 5 min: apaga e avisa
       expired = true;
       return;
     }
-    if (room.players.some((p) => p.uid === uid)) return;
+    const now = Date.now();
     // Voltando para a própria cadeira de outro aparelho/navegador (visitante ganha outro "crachá"):
-    // mesmo apelido + cadeira ausente (ou mesa ainda esperando) → pega a cadeira de volta, com as pedras.
+    // mesmo apelido + cadeira que não está mais lá. Na espera, só se aquela pessoa sumiu (sem sinal
+    // há 3 min) — assim dois "Carlos" diferentes não tiram um ao outro da mesa.
     const nm = (me.name || '').trim().toLowerCase();
     const seat = room.players.findIndex(
-      (p) => !isBot(p.uid) && p.name.trim().toLowerCase() === nm && nm.length >= 2 && (room.status === 'lobby' || isAway(room, p.uid) || room.seen?.[p.uid] === undefined),
+      (p) =>
+        !isBot(p.uid) &&
+        p.name.trim().toLowerCase() === nm &&
+        nm.length >= 2 &&
+        (room.status === 'lobby' ? lobbyStale(room, p.uid, now) : isAway(room, p.uid) || room.seen?.[p.uid] === undefined),
     );
     if (seat >= 0) {
       const old = room.players[seat].uid;
@@ -201,9 +216,12 @@ export async function joinRoom(code: string, me: Player): Promise<void> {
       return;
     }
     if (room.status !== 'lobby') throw new Error('Essa partida já começou. Para voltar à sua cadeira, use o mesmo apelido.');
-    if (room.players.length >= room.capacity) throw new Error('Mesa cheia.');
-    let players = [...room.players, cleanPlayer(me)];
-    const wasEmpty = room.players.length === 0;
+    // quem fechou o app na espera e sumiu (sem sinal há 3 min) sai da cadeira: a partida não começa com "fantasma"
+    const alive = room.players.filter((p) => isBot(p.uid) || !lobbyStale(room, p.uid, now));
+    if (alive.length >= room.capacity) throw new Error('Mesa cheia.');
+    let players = [...alive, cleanPlayer(me)];
+    const wasEmpty = alive.length === 0;
+    const hostGone = !alive.some((p) => p.uid === room.hostUid);
     const full = players.length === room.capacity;
     // mesa cheia: sorteia os lugares (no 2X2, as duplas) e começa
     if (full && room.teams) players = drawSeats(players);
@@ -211,7 +229,9 @@ export async function joinRoom(code: string, me: Player): Promise<void> {
       players,
       playerUids: players.map((p) => p.uid),
       emptySince: null, // tem gente: a mesa espera sem prazo
-      ...(wasEmpty ? { hostUid: uid } : {}), // mesa tinha ficado vazia: quem chegou vira o dono
+      movedTo: null,
+      [`seen.${uid}`]: now,
+      ...(wasEmpty || hostGone ? { hostUid: wasEmpty ? uid : alive[0].uid } : {}), // dono saiu/sumiu: passa adiante
       ...(full
         ? {
             status: 'playing',
@@ -223,6 +243,30 @@ export async function joinRoom(code: string, me: Player): Promise<void> {
     });
   });
   if (expired) throw new Error('Essa mesa foi encerrada: ficou mais de 5 minutos vazia.');
+  if (follow) return joinRoom(follow, me, hops + 1);
+  return code.toUpperCase();
+}
+
+/** Na espera: a pessoa já deu sinal e o último foi há mais de 3 min (fechou o app, ficou sem internet). */
+// 3 min: dá tempo de ir ao WhatsApp mandar o convite e voltar sem perder a cadeira
+const LOBBY_GHOST_MS = 3 * 60_000;
+function lobbyStale(room: Room, uid: string, now = Date.now()): boolean {
+  const t = room.seen?.[uid];
+  return t !== undefined && now - t > LOBBY_GHOST_MS;
+}
+
+/** Mandou o convite: vira mesa de amigos (a busca automática não mexe mais nela nem traz estranhos). */
+export async function markInvited(code: string): Promise<void> {
+  await updateDoc(roomRef(code), { invited: true, public: false });
+}
+
+/** Sai das outras mesas em que ainda estou esperando (cada pessoa fica em uma mesa só). */
+export async function leaveOtherLobbies(uid: string, keep: string): Promise<void> {
+  const snap = await getDocs(query(collection(db, COLL), where('playerUids', 'array-contains', uid), limit(20)));
+  for (const d of snap.docs) {
+    const r = d.data() as Room;
+    if (d.id !== keep.toUpperCase() && r.status === 'lobby') await leaveRoom(d.id, uid).catch(() => {});
+  }
 }
 
 // ---------- busca de partida (prioridade para gente de verdade) ----------
@@ -243,8 +287,7 @@ async function openRooms(opt: RoomOptions, exceptUid: string): Promise<Room[]> {
 export async function findOrCreateMatch(me: Player, opt: RoomOptions): Promise<string> {
   for (const r of await openRooms(opt, me.uid)) {
     try {
-      await joinRoom(r.code, me);
-      return r.code;
+      return await joinRoom(r.code, me);
     } catch {
       // encheu ou começou nesse meio tempo: tenta a próxima
     }
@@ -253,8 +296,9 @@ export async function findOrCreateMatch(me: Player, opt: RoomOptions): Promise<s
 }
 
 /** "Ainda tem gente aqui" — chamado a cada 15 s enquanto a mesa espera. */
-export async function heartbeat(code: string): Promise<void> {
-  await updateDoc(roomRef(code), { heartbeatAt: Date.now() });
+export async function heartbeat(code: string, uid?: string): Promise<void> {
+  const now = Date.now();
+  await updateDoc(roomRef(code), uid ? { heartbeatAt: now, [`seen.${uid}`]: now } : { heartbeatAt: now });
 }
 export const HEARTBEAT_INTERVAL = HEARTBEAT_MS;
 
@@ -265,7 +309,7 @@ export const HEARTBEAT_INTERVAL = HEARTBEAT_MS;
  */
 export async function mergeIntoOlder(room: Room, me: Player): Promise<string | null> {
   const uid = me.uid;
-  if (!room.public || room.status !== 'lobby' || room.players.length !== 1 || room.hostUid !== uid) return null;
+  if (!room.public || room.invited || room.status !== 'lobby' || room.players.length !== 1 || room.hostUid !== uid) return null;
   const opt: RoomOptions = { capacity: room.capacity as 2 | 4, teams: room.teams, target: room.target };
   const older = (await openRooms(opt, uid)).filter((r) => r.code !== room.code && (r.createdAt < room.createdAt || (r.createdAt === room.createdAt && r.code < room.code)));
   if (!older.length) return null;
@@ -276,15 +320,17 @@ export async function mergeIntoOlder(room: Room, me: Player): Promise<string | n
     const snap = await tx.get(roomRef(room.code));
     if (!snap.exists()) return false;
     const r = snap.data() as Room;
-    if (r.status !== 'lobby' || r.players.length !== 1 || r.players[0].uid !== uid) return false;
+    if (r.status !== 'lobby' || r.invited || !r.public || r.players.length !== 1 || r.players[0].uid !== uid) return false;
     tx.update(roomRef(room.code), { players: [], playerUids: [], emptySince: Date.now() });
     return true;
   }).catch(() => false);
   if (!left) return null;
   for (const r of older) {
     try {
-      await joinRoom(r.code, me);
-      return r.code;
+      const moved = await joinRoom(r.code, me);
+      // quem chegar depois pelo código/link desta mesa é levado para a nova
+      updateDoc(roomRef(room.code), { movedTo: moved }).catch(() => {});
+      return moved;
     } catch {}
   }
   // não deu para juntar: volta para a minha mesa
