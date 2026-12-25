@@ -1,5 +1,5 @@
 // Tela de espera "VS" — cadeiras vazias girando até a mesa encher. Sem cronômetro:
-// a mesa espera os amigos o tempo que for, e o dono aperta "Completar com bots" quando quiser.
+// a mesa espera os amigos o tempo que for, e qualquer um que está nela pode apertar "Completar com bots".
 import React from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Avatar } from '../components/Seat';
@@ -97,7 +97,7 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onE
         <Pressable onPress={onLeave} style={styles.cancel}>
           <Text style={styles.cancelTxt}>Cancelar</Text>
         </Pressable>
-        {room.hostUid === uid && (
+        {room.playerUids.includes(uid) && room.players.length < cap && (
           <Pressable onPress={onFillBots} style={[styles.cancel, styles.botsBtn]}>
             <Text style={[styles.cancelTxt, { color: '#fff' }]}>Completar com bots</Text>
           </Pressable>
