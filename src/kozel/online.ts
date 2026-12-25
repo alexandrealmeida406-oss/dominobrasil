@@ -268,13 +268,27 @@ export async function mergeIntoOlder(room: Room, me: Player): Promise<string | n
   if (!room.public || room.status !== 'lobby' || room.players.length !== 1 || room.hostUid !== uid) return null;
   const opt: RoomOptions = { capacity: room.capacity as 2 | 4, teams: room.teams, target: room.target };
   const older = (await openRooms(opt, uid)).filter((r) => r.code !== room.code && (r.createdAt < room.createdAt || (r.createdAt === room.createdAt && r.code < room.code)));
+  if (!older.length) return null;
+  // Sai da minha mesa SÓ se eu ainda estou sozinho nela, na mesma transação. Antes entrava na outra
+  // e depois saía desta: se alguém entrava no meio, a mesa enchia e começava com a minha cadeira,
+  // e eu ia parar sozinho na outra mesa (bug do Carlos/Calão no Natal).
+  const left = await runTransaction(db, async (tx) => {
+    const snap = await tx.get(roomRef(room.code));
+    if (!snap.exists()) return false;
+    const r = snap.data() as Room;
+    if (r.status !== 'lobby' || r.players.length !== 1 || r.players[0].uid !== uid) return false;
+    tx.update(roomRef(room.code), { players: [], playerUids: [], emptySince: Date.now() });
+    return true;
+  }).catch(() => false);
+  if (!left) return null;
   for (const r of older) {
     try {
       await joinRoom(r.code, me);
-      await leaveRoom(room.code, uid);
       return r.code;
     } catch {}
   }
+  // não deu para juntar: volta para a minha mesa
+  await joinRoom(room.code, me).catch(() => {});
   return null;
 }
 
