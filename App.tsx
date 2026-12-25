@@ -124,6 +124,9 @@ export default function App() {
   const [code, setCode] = useState<string | null>(null);
   const codeRef = useRef<string | null>(null);
   codeRef.current = code;
+  // chegou convite (link da mesa): ele manda — o "voltar para a mesa antiga" não pode passar por cima
+  const inviteSeen = useRef(false);
+  if (invite) inviteSeen.current = true;
   const [room, setRoom] = useState<Room | null>(null);
   const [local, setLocal] = useState<RoomOptions | null>(null); // partida contra bots
   const [course, setCourse] = useState<{ name: string; avatar: string; photo?: string } | null>(null); // Curso Dominó
@@ -231,8 +234,13 @@ export default function App() {
     if (!ready || resumeChecked.current) return;
     resumeChecked.current = true;
     loadActiveRoom().then(async (c) => {
-      if (!c || code) return;
+      if (!c || codeRef.current || inviteSeen.current) return;
       const r = await getRoom(c).catch(() => null);
+      // enquanto lia a mesa antiga, o convite pode ter levado a pessoa para outra mesa (bug do Calão)
+      if (codeRef.current || inviteSeen.current) {
+        if (r?.status === 'lobby' && r.playerUids?.includes(uid!) && c !== codeRef.current) leaveRoom(c, uid!).catch(() => {});
+        return;
+      }
       const mine = !!r && r.playerUids?.includes(uid!) && !r.quit?.[uid!];
       if (mine && r!.status === 'lobby' && lobbyExpired(r!)) {
         closeExpiredRoom(c).catch(() => {}); // ficou 5 min sozinha enquanto estava fora
@@ -256,17 +264,22 @@ export default function App() {
 
   // entra sozinho na mesa do convite assim que o jogador estiver pronto (logado e com apelido)
   useEffect(() => {
-    if (!invite || invite.length !== 5 || !uid || !profileLoaded || code) return;
+    if (!invite || invite.length !== 5 || !uid || !profileLoaded) return;
+    if (code === invite) return setInvite(null); // já está nela
+    // esperando em outra mesa (ainda sem partida): sai dela e vai para a do convite; no meio de uma partida, espera
+    if (code && room?.status !== 'lobby') return;
     if (gateNeeded) return; // ainda na tela de entrada
     if (name.trim().length < 2) return; // sem apelido: o código fica preenchido na tela inicial
     const c = invite;
+    const old = code;
     setInvite(null);
     if (Platform.OS === 'web' && typeof window !== 'undefined') window.history.replaceState(null, '', '/');
     run(async () => {
       await joinRoom(c, { uid, name, avatar, photo });
+      if (old) leaveRoom(old, uid).catch(() => {});
       setCode(c);
     });
-  }, [invite, uid, profileLoaded, choice, google, name]);
+  }, [invite, uid, profileLoaded, choice, google, name, code, room?.status]);
 
   // Android: tela cheia de verdade — esconde a barra de navegação (◁ ○ □); ela volta só ao
   // arrastar a borda e some de novo. Reaplica ao voltar para o app (o Android às vezes mostra).
