@@ -4,7 +4,7 @@ import React from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Avatar } from '../components/Seat';
 import Tile from '../components/Tile';
-import { Room } from '../online';
+import { isReserved, RESERVED_MS, Room } from '../online';
 
 interface Props {
   room: Room;
@@ -33,6 +33,12 @@ async function inviteWhatsApp(code: string) {
 export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onInvite, onExpired }: Props) {
 
   const { width: W, height: H } = useWindowDimensions();
+  // relógio da reserva de 5 min (atualiza o aviso a cada 15 s)
+  const [now, setNow] = React.useState(Date.now());
+  React.useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(id);
+  }, []);
   const cap = room.capacity;
   const seats = Array.from({ length: cap }, (_, i) => room.players[i] ?? null);
   // no 2X2, cadeiras 0+2 = Equipe A, 1+3 = Equipe B (como na mesa)
@@ -92,6 +98,13 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onI
       <Text style={styles.wait}>
         {room.players.length}/{cap} jogadores · esperando a galera entrar…
         {teams ? ' · as duplas são sorteadas quando a mesa encher' : ''}
+      </Text>
+      <Text style={[styles.wait, { fontSize: 12, marginTop: 0, opacity: 0.85 }]}>
+        {room.invited || room.public === false
+          ? '🔒 Mesa de amigos: só entra quem tem o link ou o código'
+          : isReserved(room, now)
+            ? `🔒 Só entra quem tem o link ou o código · abre para todos em ${Math.max(1, Math.ceil((room.createdAt + RESERVED_MS - now) / 60_000))} min`
+            : '🌎 Mesa aberta: quem tocar em "Jogar online" pode entrar'}
       </Text>
 
       <View style={{ flexDirection: 'row' }}>

@@ -271,7 +271,12 @@ export async function leaveOtherLobbies(uid: string, keep: string): Promise<void
 
 // ---------- busca de partida (prioridade para gente de verdade) ----------
 
-/** Mesas abertas do mesmo modo, com gente esperando agora, mais antigas primeiro. */
+// Mesa nova fica reservada por 5 minutos: só entra quem tem o link/código (os amigos).
+// Depois disso, se ninguém mandou convite, ela aparece para quem toca em "Jogar online".
+export const RESERVED_MS = 5 * 60_000;
+export const isReserved = (room: Room, now = Date.now()) => now - room.createdAt < RESERVED_MS;
+
+/** Mesas abertas do mesmo modo, com gente esperando agora, mais antigas primeiro (fora as reservadas). */
 async function openRooms(opt: RoomOptions, exceptUid: string): Promise<Room[]> {
   const snap = await getDocs(
     query(collection(db, COLL), where('matchKey', '==', matchKeyOf(opt)), where('status', '==', 'lobby'), where('public', '==', true), limit(20)),
@@ -279,7 +284,15 @@ async function openRooms(opt: RoomOptions, exceptUid: string): Promise<Room[]> {
   const now = Date.now();
   return snap.docs
     .map((d) => d.data() as Room)
-    .filter((r) => now - (r.heartbeatAt ?? r.createdAt) < STALE_MS && r.players.length < r.capacity && !r.playerUids.includes(exceptUid) && !lobbyExpired(r, now))
+    .filter(
+      (r) =>
+        !isReserved(r, now) &&
+        !r.invited &&
+        now - (r.heartbeatAt ?? r.createdAt) < STALE_MS &&
+        r.players.length < r.capacity &&
+        !r.playerUids.includes(exceptUid) &&
+        !lobbyExpired(r, now),
+    )
     .sort((a, b) => b.players.length - a.players.length || a.createdAt - b.createdAt);
 }
 
@@ -309,7 +322,8 @@ export const HEARTBEAT_INTERVAL = HEARTBEAT_MS;
  */
 export async function mergeIntoOlder(room: Room, me: Player): Promise<string | null> {
   const uid = me.uid;
-  if (!room.public || room.invited || room.status !== 'lobby' || room.players.length !== 1 || room.hostUid !== uid) return null;
+  // nos 5 minutos de reserva a pessoa espera os amigos na própria mesa: a busca não a tira de lá
+  if (!room.public || room.invited || isReserved(room) || room.status !== 'lobby' || room.players.length !== 1 || room.hostUid !== uid) return null;
   const opt: RoomOptions = { capacity: room.capacity as 2 | 4, teams: room.teams, target: room.target };
   const older = (await openRooms(opt, uid)).filter((r) => r.code !== room.code && (r.createdAt < room.createdAt || (r.createdAt === room.createdAt && r.code < room.code)));
   if (!older.length) return null;

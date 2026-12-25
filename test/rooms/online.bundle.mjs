@@ -455,12 +455,16 @@ async function leaveOtherLobbies(uid, keep) {
     });
   }
 }
+var RESERVED_MS = 5 * 6e4;
+var isReserved = (room, now = Date.now()) => now - room.createdAt < RESERVED_MS;
 async function openRooms(opt, exceptUid) {
   const snap = await getDocs(
     query(collection(db, COLL), where("matchKey", "==", matchKeyOf(opt)), where("status", "==", "lobby"), where("public", "==", true), limit(20))
   );
   const now = Date.now();
-  return snap.docs.map((d) => d.data()).filter((r) => now - (r.heartbeatAt ?? r.createdAt) < STALE_MS && r.players.length < r.capacity && !r.playerUids.includes(exceptUid) && !lobbyExpired(r, now)).sort((a, b) => b.players.length - a.players.length || a.createdAt - b.createdAt);
+  return snap.docs.map((d) => d.data()).filter(
+    (r) => !isReserved(r, now) && !r.invited && now - (r.heartbeatAt ?? r.createdAt) < STALE_MS && r.players.length < r.capacity && !r.playerUids.includes(exceptUid) && !lobbyExpired(r, now)
+  ).sort((a, b) => b.players.length - a.players.length || a.createdAt - b.createdAt);
 }
 async function findOrCreateMatch(me, opt) {
   for (const r of await openRooms(opt, me.uid)) {
@@ -478,7 +482,7 @@ async function heartbeat(code, uid) {
 var HEARTBEAT_INTERVAL = HEARTBEAT_MS;
 async function mergeIntoOlder(room, me) {
   const uid = me.uid;
-  if (!room.public || room.invited || room.status !== "lobby" || room.players.length !== 1 || room.hostUid !== uid) return null;
+  if (!room.public || room.invited || isReserved(room) || room.status !== "lobby" || room.players.length !== 1 || room.hostUid !== uid) return null;
   const opt = { capacity: room.capacity, teams: room.teams, target: room.target };
   const older = (await openRooms(opt, uid)).filter((r) => r.code !== room.code && (r.createdAt < room.createdAt || r.createdAt === room.createdAt && r.code < room.code));
   if (!older.length) return null;
@@ -937,6 +941,7 @@ export {
   LOBBY_EMPTY_MS,
   PRESENCE_MS,
   REAL_RANK_SINCE,
+  RESERVED_MS,
   TURN_SECONDS,
   backfillRealRanking,
   closeExpiredRoom,
@@ -951,6 +956,7 @@ export {
   heartbeat,
   humansIn,
   isAway,
+  isReserved,
   joinRoom,
   leaveOtherLobbies,
   leaveRoom,

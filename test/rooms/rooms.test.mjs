@@ -12,6 +12,8 @@ let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) { pass++; console.log('PASS', msg); } else { fail++; console.log('FAIL', msg); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const u = () => Math.random().toString(36).slice(2, 8);
+// envelhece a mesa (createdAt/heartbeat) para passar da reserva de 5 min
+const age = (c, min) => updateDoc(doc(db, 'kozelRooms', c), { createdAt: Date.now() - min * 60_000 });
 
 fresh();
 // 1) corrida da busca: alguém entra na minha mesa antes de eu ser levado para a mais antiga
@@ -19,6 +21,7 @@ fresh();
   const [A, B, C] = [P('A' + u()), P('B' + u()), P('C' + u())];
   const r1 = await O.createRoom(A, opt, true); await sleep(5);
   const r2 = await O.createRoom(B, opt, true);
+  await age(r1, 7); await age(r2, 6);
   const stale = await room(r2); // o celular do B ainda acha que está sozinho
   await O.joinRoom(r2, C);
   const moved = await O.mergeIntoOlder(stale, B);
@@ -32,6 +35,7 @@ fresh();
   const [A, B, D] = [P('A' + u()), P('B' + u()), P('D' + u())];
   const r1 = await O.createRoom(A, opt, true); await sleep(5);
   const r2 = await O.createRoom(B, opt, true);
+  await age(r1, 7); await age(r2, 6);
   const moved = await O.mergeIntoOlder(await room(r2), B);
   ok(moved === r1, '2 busca: B vai para a mesa mais antiga');
   const R2 = await room(r2);
@@ -43,8 +47,9 @@ fresh();
 // 3) mesa com convite não é mexida pela busca
 {
   const [A, B] = [P('A' + u()), P('B' + u())];
-  await O.createRoom(A, opt, true); await sleep(5);
+  const r1 = await O.createRoom(A, opt, true); await sleep(5);
   const r2 = await O.createRoom(B, opt, true);
+  await age(r1, 7); await age(r2, 6);
   await O.markInvited(r2);
   const moved = await O.mergeIntoOlder(await room(r2), B);
   ok(moved === null && (await room(r2)).playerUids.includes(B.uid), '3 convite: mesa de amigos fica onde está');
@@ -122,6 +127,22 @@ fresh();
   const got = await O.joinRoom(amigo, B);
   await O.leaveOtherLobbies(B.uid, got);
   ok((await room(amigo)).playerUids.includes(B.uid) && (await room(minha)).players.length === 0, '9 convite: B fica só na mesa do amigo');
+}
+fresh();
+// 10) mesa nova reservada por 5 min: "Jogar online" não acha; depois acha
+{
+  const [A, B, C] = [P('A' + u()), P('B' + u()), P('C' + u())];
+  const r = await O.createRoom(A, opt, true);
+  const got = await O.findOrCreateMatch(B, opt);
+  ok(got !== r && !(await room(r)).playerUids.includes(B.uid), '10 reserva: desconhecido não entra nos 5 primeiros minutos');
+  const viaLink = await O.joinRoom(r, C);
+  ok(viaLink === r && (await room(r)).playerUids.includes(C.uid), '10 reserva: quem tem o link entra na hora');
+  const moved = await O.mergeIntoOlder(await room(got), B);
+  ok(moved === null, '10 reserva: a busca não tira ninguém da mesa nos 5 primeiros minutos');
+  await age(r, 6);
+  const D = P('D' + u());
+  const got2 = await O.findOrCreateMatch(D, opt);
+  ok(got2 === r, '10 reserva: depois de 5 min, "Jogar online" acha a mesa');
 }
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);
