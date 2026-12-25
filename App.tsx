@@ -305,12 +305,16 @@ export default function App() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined' || handoff) return;
     let alive = true;
+    let checking = false;
     const check = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || checking) return;
+      checking = true;
       resumeSafariHandoff()
+        .finally(() => (checking = false))
         .then((u) => {
           if (u && alive) {
             setError(null);
+            setBusy(false); // some o "pensando" do botão: já entrou
             applyGoogle(u, profileRef.current);
           }
         })

@@ -3,7 +3,7 @@
 // atualizações, então nunca é sobrescrito).
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import * as FirebaseAuth from 'firebase/auth';
-import { initializeFirestore, getFirestore, Firestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDoc } from 'firebase/firestore';
+import { initializeFirestore, getFirestore, Firestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDoc, getDocFromServer } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { firebaseConfig } from './firebaseConfig';
@@ -222,7 +222,11 @@ const HANDOFF_KEY = 'clube.loginSafari';
 let finishing: Promise<FirebaseAuth.User> | null = null;
 
 /** Termina o login com o bilhete (uma vez só, mesmo que a espera e a volta ao app cheguem juntas). */
+const finishedCodes = new Map<string, Promise<FirebaseAuth.User>>();
 function finishHandoff(code: string, idToken: string): Promise<FirebaseAuth.User> {
+  // o mesmo bilhete pode chegar pela espera e pela volta ao app: entra uma vez só
+  const prev = finishedCodes.get(code);
+  if (prev) return prev;
   if (finishing) return finishing;
   finishing = (async () => {
     try {
@@ -237,6 +241,8 @@ function finishHandoff(code: string, idToken: string): Promise<FirebaseAuth.User
       finishing = null;
     }
   })();
+  finishedCodes.set(code, finishing);
+  finishing.catch(() => finishedCodes.delete(code));
   return finishing;
 }
 
@@ -253,11 +259,22 @@ export async function resumeSafariHandoff(): Promise<FirebaseAuth.User | null> {
   if (!code) return null;
   await ensureSignedIn();
   try {
-    const snap = await getDoc(doc(db, 'kozelLogin', code));
-    const t = snap.data()?.idToken;
-    if (!snap.exists() || (!t && Date.now() - (snap.data()?.createdAt ?? 0) > 15 * 60_000)) {
-      window.localStorage.removeItem(HANDOFF_KEY);
-      return null;
+    // ao voltar do Safari a conexão do iPhone demora uns segundos para acordar:
+    // confere no servidor algumas vezes antes de desistir (nada de ficar "pensando")
+    let t: string | undefined;
+    for (let i = 0; i < 12; i++) {
+      const snap = await getDocFromServer(doc(db, 'kozelLogin', code)).catch(() => null);
+      if (snap && !snap.exists()) {
+        window.localStorage.removeItem(HANDOFF_KEY);
+        return null;
+      }
+      t = snap?.data()?.idToken;
+      if (t) break;
+      if (snap && Date.now() - (snap.data()?.createdAt ?? 0) > 15 * 60_000) {
+        window.localStorage.removeItem(HANDOFF_KEY);
+        return null;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
     }
     if (!t) return null; // ainda esperando o Safari
     return await finishHandoff(code, t);
