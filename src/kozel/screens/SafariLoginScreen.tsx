@@ -1,7 +1,7 @@
 // Safari aberto pelo atalho da tela inicial do iPhone (…/?entrar=CODIGO): a pessoa entra com
 // Google aqui (onde o Google já conhece o aparelho) e o login volta sozinho para o atalho.
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import ClubLogo from '../components/ClubLogo';
 import { autoSafariHandoff, completeSafariHandoff } from '../firebase';
 
@@ -13,6 +13,19 @@ export default function SafariLoginScreen({ code, onSkip }: { code: string; onSk
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const logo = Math.min(H * 0.55, W * 0.32, 260);
+  // seta pulando para o "◀ Clube do Dominó" do iPhone (fica no cantinho de cima, à esquerda)
+  const bob = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!done || fromApp) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(bob, { toValue: 1, duration: 450, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(bob, { toValue: 0, duration: 450, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [done]);
 
   // vai sozinho para o Google (o Safari já conhece sua conta) e volta pronto
   const [auto, setAuto] = useState(true);
@@ -43,6 +56,17 @@ export default function SafariLoginScreen({ code, onSkip }: { code: string; onSk
 
   return (
     <View style={styles.root}>
+      {done && !fromApp && (
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', left: 10, top: 4, alignItems: 'flex-start', transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}
+        >
+          <Text style={{ fontSize: 34 }}>👆</Text>
+          <View style={{ backgroundColor: '#ffe38a', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 }}>
+            <Text style={{ color: '#021a24', fontWeight: '900', fontSize: 13 }}>◀ Clube do Dominó fica aqui em cima</Text>
+          </View>
+        </Animated.View>
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ marginRight: W * 0.05 }}>
           <ClubLogo size={logo} />
@@ -60,7 +84,11 @@ export default function SafariLoginScreen({ code, onSkip }: { code: string; onSk
               {fromApp ? (
                 <Text style={styles.sub}>Voltando para o jogo… se esta tela não fechar sozinha, toque no X lá em cima — você já vai estar logado.</Text>
               ) : (
-                <Text style={styles.sub}>Toque em <Text style={{ fontWeight: '900', color: '#ffe38a' }}>◀ Clube do Dominó</Text>, no alto à esquerda da tela, para voltar ao jogo — você já vai estar logado.</Text>
+                <Text style={styles.sub}>
+                  Agora volte para o jogo — você já vai estar logado:{'\n'}
+                  <Text style={{ fontWeight: '900', color: '#ffe38a' }}>1.</Text> toque em <Text style={{ fontWeight: '900', color: '#ffe38a' }}>◀ Clube do Dominó</Text>, bem pequenininho no cantinho de cima, à esquerda (ao lado da hora){'\n'}
+                  <Text style={{ fontWeight: '900', color: '#ffe38a' }}>ou 2.</Text> saia do Safari e abra o ícone do <Text style={{ fontWeight: '900', color: '#ffe38a' }}>Clube do Dominó</Text> na sua tela de início.
+                </Text>
               )}
             </>
           ) : (
