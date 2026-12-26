@@ -21,6 +21,8 @@ function ago(t?: number, now = Date.now()): string {
 
 const PLAT: Record<string, string> = {
   android: '🤖 App Android',
+  'android-play': '🤖 Android (Play)',
+  'android-apk': '🤖 Android (APK)',
   ios: '🍎 App iPhone',
   'site-iphone': '🍎 iPhone (atalho/site)',
   'site-android': '🤖 Android (site)',
@@ -73,6 +75,12 @@ export default function AdminScreen({ onBack }: { onBack: () => void }) {
       online: u.reduce((s, x) => s + (x.onlineGames ?? 0), 0),
       bots: u.reduce((s, x) => s + (x.botGames ?? 0), 0),
       today: u.filter((x) => x.lastSeen && now - x.lastSeen < 24 * 3600_000).length,
+      // de onde cada um joga (o app avisa "Play" ou "APK" a partir da versão 11)
+      play: u.filter((x) => x.platform === 'android-play').length,
+      apk: u.filter((x) => x.platform === 'android-apk').length,
+      androidOld: u.filter((x) => x.platform === 'android').length,
+      iphone: u.filter((x) => x.platform === 'ios' || x.platform === 'site-iphone').length,
+      site: u.filter((x) => x.platform === 'computador' || x.platform === 'site-android' || x.platform === 'web').length,
     };
   }, [users, now]);
   const most = useMemo(
@@ -115,6 +123,10 @@ export default function AdminScreen({ onBack }: { onBack: () => void }) {
         <Text style={styles.title}>📊 Painel</Text>
         <Text style={styles.stats}>
           {importInfo ? `${importInfo} · ` : ''}{online.length} com o app aberto · {totals.today} hoje · {total} jogadores ({totals.google} Google) · partidas: 🌐 {totals.online} · 🤖 {totals.bots}
+        </Text>
+        <Text style={[styles.stats, { width: '100%', marginTop: 4, color: '#ffe38a' }]}>
+          📱 Android pela Play: {totals.play} · pelo APK: {totals.apk}
+          {totals.androidOld ? ` · versão antiga (sem dizer): ${totals.androidOld}` : ''} · 🍎 iPhone: {totals.iphone} · 💻 Site: {totals.site}
         </Text>
       </View>
       <View style={styles.tabs}>

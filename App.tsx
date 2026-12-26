@@ -1,4 +1,5 @@
 // Clube do Dominó — tela raiz: Início → (Contra bots | Online: Espera "VS" → Mesa).
+import { CANAL } from './src/kozel/version';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi também no Android novo (tela cheia)
@@ -199,7 +200,9 @@ export default function App() {
   // ---- painel do administrador: "estou com o app aberto" (ao abrir e a cada minuto) ----
   const isAdmin = !!google && google.email.toLowerCase() === ADMIN_EMAIL;
   const platform = (() => {
-    if (Platform.OS !== 'web') return Platform.OS; // app instalado: android / ios
+    // app instalado: ios / android-play (Play Store) / android-apk (APK do site)
+    if (Platform.OS === 'android') return CANAL === 'play' ? 'android-play' : CANAL === 'apk' ? 'android-apk' : 'android';
+    if (Platform.OS !== 'web') return Platform.OS;
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
     if (/iPhone|iPad|iPod/.test(ua)) return 'site-iphone';
     if (/Android/.test(ua)) return 'site-android';

@@ -11,6 +11,7 @@ import { pickProfilePhoto } from '../photo';
 import { Profile } from '../storage';
 import { googleLoginAvailable } from '../firebase';
 import { useTexts } from '../texts';
+import { VERSAO } from '../version';
 
 interface Props {
   busy: boolean;
@@ -266,6 +267,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
 
       {/* barra inferior */}
       <View style={[styles.bottom, { height: H * 0.27 }]}>
+        <Text style={styles.versao} pointerEvents="none">v{VERSAO}</Text>
         {onClub && (
           <Pressable onPress={onClub} hitSlop={8} style={[styles.clubBig, narrow && { paddingHorizontal: 8, paddingVertical: 5 }]}>
             <Text style={[styles.clubBigIcon, narrow && { fontSize: 17 }]}>📖</Text>
@@ -410,6 +412,7 @@ const styles = StyleSheet.create({
   hint: { color: '#f2d27a', fontSize: 12, fontWeight: '700' },
   hintCard: { color: '#ffe38a', fontSize: 12, fontWeight: '800', textAlign: 'center', marginTop: 2, marginBottom: 2 },
   error: { color: '#ff8a80', marginTop: 2, fontSize: 12, textAlign: 'center', paddingHorizontal: 20 },
+  versao: { position: 'absolute', left: 8, bottom: 3, color: 'rgba(255,255,255,0.45)', fontSize: 11, fontWeight: '700' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(3,30,40,0.95)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', borderTopWidth: 2, borderTopColor: '#e2b23f', paddingBottom: 22 }, // espaço para o "Fechar app"
   segTitle: { color: '#cfe8da', fontWeight: '700', fontSize: 15, marginBottom: 6 },
   seg: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 8, padding: 3 },
