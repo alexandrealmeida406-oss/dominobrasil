@@ -12,7 +12,7 @@ import { showEndGameAd } from '../ads';
 import { layoutChain, TileRect } from '../chainLayout';
 import { Action, canPlay, doublesIn, fitSides, GameState, handOf, hi, isBot, lo, Placed, playableSides, Side, sideOf, Tile as TileT } from '../engine';
 import { Room, TURN_SECONDS } from '../online';
-import { PLEAD, STICKERS } from '../stickers';
+import { PLEAD, STICKERS, stickersFor } from '../stickers';
 import { Image } from 'react-native';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -651,7 +651,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
                 {e === PLEAD ? <PleadFace size={H * 0.07} /> : <Text style={{ fontSize: H * 0.07 }}>{e}</Text>}
               </Pressable>
             ))}
-            {Object.keys(STICKERS).map((k) => (
+            {stickersFor(uid).map((k) => (
               <Pressable key={k} onPress={() => (onBubble(k), setPanel(null))} style={emojiCell(H)}>
                 <Image source={STICKERS[k]} style={{ width: H * 0.08, height: H * 0.072 }} resizeMode="contain" />
               </Pressable>
