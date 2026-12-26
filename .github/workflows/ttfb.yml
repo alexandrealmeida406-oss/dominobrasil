@@ -1,0 +1,11 @@
+name: Medir resposta do site (TTFB)
+on:
+  push:
+    branches: ['qa/**']
+    paths: ['test/ttfb/**', '.github/workflows/ttfb.yml']
+jobs:
+  ttfb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash test/ttfb/medir.sh
