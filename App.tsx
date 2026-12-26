@@ -316,6 +316,8 @@ export default function App() {
   profileRef.current = { name, avatar, photo };
   function applyGoogle(u: Parameters<typeof googleInfo>[0], current: Profile) {
     const g = googleInfo(u);
+    setUid((u as any).uid ?? null);
+    setGoogle(g);
     const p: Profile = {
       name: g.name.split(' ')[0].slice(0, 14) || current.name.trim(),
       avatar: current.avatar || 'a1',
@@ -372,7 +374,12 @@ export default function App() {
   const [safariOffer, setSafariOffer] = useState(false);
   async function loginGoogle(current: Profile, viaSafari = false) {
     await run(async () => {
-      const g = googleInfo(await signInWithGoogle((m) => setError(m), { viaSafari }));
+      const u = await signInWithGoogle((m) => setError(m), { viaSafari });
+      const g = googleInfo(u);
+      // a conta de visitante vira Google sem trocar o id, e aí o aviso de "mudou o usuário" não dispara:
+      // atualiza na hora (senão o botão "Entrar" só sumia ao fechar e abrir o app — caso do Silvio)
+      setUid(u.uid);
+      setGoogle(g);
       setError(null);
       // com Google, a foto da conta entra no lugar do avatar (o jogador ainda pode trocar depois)
       const p: Profile = {
