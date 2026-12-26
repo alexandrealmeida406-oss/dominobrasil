@@ -1,0 +1,25 @@
+name: Teste de carga das mesas (emulador)
+on:
+  push:
+    branches: ['qa/**']
+    paths: ['test/load/**', '.github/workflows/load-test.yml']
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Ferramentas do teste
+        run: |
+          mkdir -p /tmp/rt && cd /tmp/rt && npm init -y >/dev/null
+          npm i firebase-tools@14 firebase@11 >/dev/null
+      - name: Emulador + carga (10, 50 e 100 mesas)
+        run: |
+          cp test/load/*.mjs /tmp/rt/
+          cd /tmp/rt
+          printf 'rules_version = "2";\nservice cloud.firestore { match /databases/{db}/documents { match /{d=**} { allow read, write: if true; } } }\n' > open.rules
+          echo '{"firestore":{"rules":"open.rules"},"emulators":{"firestore":{"port":8080}}}' > firebase.json
+          npx firebase emulators:exec --only firestore --project demo-clube "MESAS=10 node load.test.mjs && MESAS=50 node load.test.mjs && MESAS=100 node load.test.mjs"
