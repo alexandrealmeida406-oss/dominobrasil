@@ -17,6 +17,10 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 - Presença ("estou aqui") só quando passa de 28 s sem sinal; lance e emoji contam como sinal. Simulador: −35% a −50% de leituras.
 - Logo 422 KB → 72 KB (mesma aparência).
 
+## Próxima versão (13) — pronto, não publicado
+- Faixa da LAMBRETINHA e placar do fim de jogo cabendo em celular baixinho (rola se não couber).
+- Login com Google aparecendo na hora (antes só ao fechar e abrir o app — caso do Silvio).
+
 ## Backlog (versões futuras)
 - **Animação da pedra de saída** — hoje a primeira pedra da rodada (a saída) aparece de uma vez na mesa.
   Fazer ela voar da mão do jogador até o centro, igual às pedras seguintes (que já têm a animação boa).
