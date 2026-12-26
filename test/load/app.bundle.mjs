@@ -374,7 +374,8 @@ async function closeExpiredRoom(code) {
     if (lobbyExpired(room)) tx.delete(roomRef(code));
   });
 }
-var PRESENCE_MS = 15e3;
+var PRESENCE_MS = 28e3;
+var PRESENCE_CHECK_MS = 4e3;
 var AWAY_MS = 4e4;
 function isAway(room, uid, now = Date.now()) {
   if (isBot(uid)) return false;
@@ -775,7 +776,7 @@ async function sendAction(code, uid, action) {
     }
     const game = applyAction(room.game, seat, action);
     recordGameOver(tx, room.game, game, code, !!room.botTouched);
-    tx.update(roomRef(code), { game, turnStartedAt: Date.now() });
+    tx.update(roomRef(code), { game, turnStartedAt: Date.now(), [`seen.${uid}`]: Date.now() });
   });
 }
 async function sendTimeout(code, moveNo) {
@@ -840,7 +841,7 @@ async function rematch(code, uid) {
   return voteRematch(code, uid, true);
 }
 async function sendBubble(code, uid, text) {
-  await updateDoc(roomRef(code), { [`bubbles.${uid}`]: { text, at: Date.now() } });
+  await updateDoc(roomRef(code), { [`bubbles.${uid}`]: { text, at: Date.now() }, [`seen.${uid}`]: Date.now() });
 }
 function watchRoom(code, cb, onError) {
   return onSnapshot(
@@ -1014,6 +1015,7 @@ export {
   engine_exports as E,
   HEARTBEAT_INTERVAL,
   LOBBY_EMPTY_MS,
+  PRESENCE_CHECK_MS,
   PRESENCE_MS,
   REAL_RANK_SINCE,
   RESERVED_MS,

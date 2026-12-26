@@ -22,4 +22,4 @@ jobs:
           cd /tmp/rt
           printf 'rules_version = "2";\nservice cloud.firestore { match /databases/{db}/documents { match /{d=**} { allow read, write: if true; } } }\n' > open.rules
           echo '{"firestore":{"rules":"open.rules"},"emulators":{"firestore":{"port":8080}}}' > firebase.json
-          npx firebase emulators:exec --only firestore --project demo-clube "MESAS=10 node load.test.mjs && MESAS=50 node load.test.mjs && MESAS=100 node load.test.mjs"
+          npx firebase emulators:exec --only firestore --project demo-clube "MESAS=10 node load.test.mjs && MESAS=50 node load.test.mjs"

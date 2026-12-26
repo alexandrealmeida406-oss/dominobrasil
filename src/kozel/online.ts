@@ -73,7 +73,11 @@ export async function closeExpiredRoom(code: string): Promise<void> {
 // ---------- presença na partida ----------
 // Cada celular avisa "estou aqui" a cada 15 s. Sem aviso há 40 s (app fechado, sem
 // internet) ou se desistiu, a cadeira joga no automático — sem esperar os 25 s.
-export const PRESENCE_MS = 15_000;
+// "Estou aqui": só grava se o meu último sinal na mesa tem mais de 28 s. Cada jogada e cada
+// emoji já contam como sinal, então quem está jogando quase nunca precisa mandar presença à parte.
+// (28 s e não 60 s porque as versões 10/11 ainda acham que saiu quem some por 40 s.)
+export const PRESENCE_MS = 28_000;
+export const PRESENCE_CHECK_MS = 4_000;
 const AWAY_MS = 40_000;
 
 export function isAway(room: Room, uid: string, now = Date.now()): boolean {
@@ -602,7 +606,7 @@ export async function sendAction(code: string, uid: string, action: Action): Pro
     }
     const game = applyAction(room.game, seat, action);
     recordGameOver(tx, room.game, game, code, !!(room as any).botTouched);
-    tx.update(roomRef(code), { game, turnStartedAt: Date.now() });
+    tx.update(roomRef(code), { game, turnStartedAt: Date.now(), [`seen.${uid}`]: Date.now() }); // jogada = "estou aqui"
   });
 }
 
@@ -687,7 +691,7 @@ export async function rematch(code: string, uid: string): Promise<void> {
 
 /** Emoji ou frase rápida (balão em cima do avatar por alguns segundos). */
 export async function sendBubble(code: string, uid: string, text: string): Promise<void> {
-  await updateDoc(roomRef(code), { [`bubbles.${uid}`]: { text, at: Date.now() } });
+  await updateDoc(roomRef(code), { [`bubbles.${uid}`]: { text, at: Date.now() }, [`seen.${uid}`]: Date.now() });
 }
 
 export function watchRoom(code: string, cb: (room: Room | null) => void, onError?: (e: Error) => void) {

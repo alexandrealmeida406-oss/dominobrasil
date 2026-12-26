@@ -22,6 +22,7 @@ import {
   markAway,
   presence,
   PRESENCE_MS,
+  PRESENCE_CHECK_MS,
   quitGame,
   findOrCreateMatch,
   heartbeat,
@@ -425,15 +426,22 @@ export default function App() {
     };
   }, [room?.code, room?.status, room?.players.length, uid]);
 
-  // ---- presença na partida: "estou aqui" a cada 15 s; ao fechar/ir pro fundo avisa na hora ----
+  // ---- presença na partida: "estou aqui" só quando o último sinal (jogada/emoji/presença) passa de 28 s;
+  // ao fechar/ir pro fundo avisa na hora ----
   const playing = !!room?.game && room.status !== 'lobby';
+  const roomLatest = useRef(room);
+  roomLatest.current = room;
   useEffect(() => {
     if (!code || !uid || !playing) return;
-    const here = () => presence(code, uid).catch(() => {});
+    const here = (force = false) => {
+      const t = roomLatest.current?.seen?.[uid];
+      if (!force && t && Date.now() - t < PRESENCE_MS) return; // jogou ou avisou há pouco: não grava
+      presence(code, uid).catch(() => {});
+    };
     const gone = () => markAway(code, uid).catch(() => {});
-    here();
-    const id = setInterval(here, PRESENCE_MS);
-    const onVis = () => (typeof document !== 'undefined' && document.visibilityState === 'hidden' ? gone() : here());
+    here(true);
+    const id = setInterval(() => here(), PRESENCE_CHECK_MS);
+    const onVis = () => (typeof document !== 'undefined' && document.visibilityState === 'hidden' ? gone() : here(true));
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       document.addEventListener('visibilitychange', onVis);
       window.addEventListener('pagehide', gone);
