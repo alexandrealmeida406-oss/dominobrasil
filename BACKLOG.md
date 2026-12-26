@@ -1,4 +1,4 @@
-# Backlog — próxima versão (11)
+# Backlog — próxima versão (12)
 
 Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alexandre.
 
