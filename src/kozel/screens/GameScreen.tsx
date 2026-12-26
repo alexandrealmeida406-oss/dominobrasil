@@ -573,11 +573,15 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
       {/* cartões de placar / fim de jogo */}
       {cards && (
         <View style={[StyleSheet.absoluteFill, styles.cardsBg]}>
+          {/* rola se não couber (celular baixinho na horizontal): nada fica para fora da tela */}
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: H * 0.02 }} showsVerticalScrollIndicator={false}>
           {lambreta && (
             <PopIn>
-              <View style={styles.lambreta}>
-                <Text style={styles.lambretaTxt}>{texts.lambretinha}</Text>
-                <Text style={styles.lambretaSub}>
+              <View style={[styles.lambreta, { paddingVertical: H * 0.012, marginBottom: H * 0.015, maxWidth: W * 0.9 }]}>
+                <Text style={[styles.lambretaTxt, { fontSize: Math.min(30, H * 0.07) }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {texts.lambretinha}
+                </Text>
+                <Text style={[styles.lambretaSub, { fontSize: Math.min(15, H * 0.036) }]}>
                   {lambretaVitimas} de {g.settings.target} a 0
                 </Text>
               </View>
@@ -585,9 +589,9 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
           )}
           {g.phase === 'gameOver' && (
             <PopIn>
-              <Text style={styles.gameOver}>
+              <Text style={[styles.gameOver, { fontSize: Math.min(26, H * 0.06), marginBottom: H * 0.02 }]}>
                 {g.winnerSide === sideOf(g, me) ? '🏆 VITÓRIA!' : 'Não foi dessa vez…'}{' '}
-                <Text style={{ fontSize: 18, color: '#fff' }}>
+                <Text style={{ fontSize: Math.min(18, H * 0.042), color: '#fff' }}>
                   {g.settings.teams ? (g.winnerSide === sideOf(g, me) ? 'Sua dupla fechou o raio' : 'A dupla adversária fechou o raio') : `${g.winnerSide === me ? 'Você' : g.players[g.winnerSide!].name} fechou o raio`}
                 </Text>
               </Text>
@@ -595,7 +599,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
           )}
           <View style={{ alignItems: 'center' }}>
             <PopIn>
-              <RaioBoard sides={raioSides} size={H * 0.27} lastWinner={raioLastWinner} />
+              <RaioBoard sides={raioSides} size={H * (lambreta ? 0.22 : 0.27)} lastWinner={raioLastWinner} />
             </PopIn>
           </View>
           {g.phase === 'roundEnd' ? (
@@ -639,6 +643,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
               })()}
             </View>
           )}
+          </ScrollView>
         </View>
       )}
 
