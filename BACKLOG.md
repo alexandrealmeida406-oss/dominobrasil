@@ -11,3 +11,16 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
    - ver as mesas abertas, com os assentos vazios, e escolher onde sentar (ou não entrar).
    Respeitar a reserva de 5 min e as mesas de amigos (convite) — essas não aparecem na lista.
 4. **Número da versão visível no app** (ex.: "v11" no cantinho da tela inicial), para saber o que está instalado.
+
+## Já incluído na versão 12 (não publicada)
+- Mesa reservada 5 min · Painel Play/APK · número da versão · figurinha do Carlos (só ele envia)
+- Presença ("estou aqui") só quando passa de 28 s sem sinal; lance e emoji contam como sinal. Simulador: −35% a −50% de leituras.
+- Logo 422 KB → 72 KB (mesma aparência).
+
+## Backlog (versões futuras)
+- **Presença a cada 60 s / fora do documento da mesa** — só depois que todos estiverem na 12+ (as versões 10/11 acham que saiu quem some por 40 s).
+- **"Jogar online" com lista de mesas e escolha de assento** — testar muito bem.
+- **JavaScript inicial (~500 KB comprimido)** — medido: Firestore 434 KB, React Native Web 234 KB, React DOM 203 KB,
+  re2js 150 KB (vem junto com o Firebase 13), Auth 150 KB; as telas do jogo (curso, ranking, painel, clube) somam só ~40 KB.
+  Carregar telas sob demanda ganha pouco (~2–3%). O ganho real: avaliar Firebase 12 (sem re2js, ~−150 KB) — exige testar login, regras e partidas.
+- **Resposta do site** — medido direto (sem intermediário): TTFB ~50 ms, 1ª visita ~220 ms com DNS. Os 3 s do relatório eram o intermediário. Nada a fazer agora.
