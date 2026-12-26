@@ -18,6 +18,8 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 - Logo 422 KB → 72 KB (mesma aparência).
 
 ## Backlog (versões futuras)
+- **Animação da pedra de saída** — hoje a primeira pedra da rodada (a saída) aparece de uma vez na mesa.
+  Fazer ela voar da mão do jogador até o centro, igual às pedras seguintes (que já têm a animação boa).
 - **Presença a cada 60 s / fora do documento da mesa** — só depois que todos estiverem na 12+ (as versões 10/11 acham que saiu quem some por 40 s).
 - **"Jogar online" com lista de mesas e escolha de assento** — testar muito bem.
 - **JavaScript inicial (~500 KB comprimido)** — medido: Firestore 434 KB, React Native Web 234 KB, React DOM 203 KB,
