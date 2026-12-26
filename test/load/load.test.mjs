@@ -24,7 +24,7 @@ async function playTable(t) {
       const seat = g.turn;
       await O.sendAction(code, g.players[seat].uid, E.botAction(g));
       moves++; seq.push(seat);
-    } catch (e) { C.errors++; }
+    } catch (e) { C.errors++; (globalThis.ERR ??= {})[e.message?.slice(0, 90)] = ((globalThis.ERR ?? {})[e.message?.slice(0, 90)] ?? 0) + 1; }
   }
   return { moves, rounds: rounds + 1, polls, seq };
 }
@@ -32,6 +32,7 @@ async function playTable(t) {
 const t0 = Date.now();
 const res = await Promise.all(Array.from({ length: N }, (_, t) => playTable(t).catch((e) => ({ err: e.message }))));
 const secs = (Date.now() - t0) / 1000;
+console.log(JSON.stringify({ tipos_de_erro: globalThis.ERR ?? {} }));
 const ok = res.filter((r) => !r.err);
 const tot = (k) => ok.reduce((s, r) => s + r[k], 0);
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
