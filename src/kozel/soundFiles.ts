@@ -12,4 +12,4 @@ export const SFX = {
 export type Sfx = keyof typeof SFX;
 export const MUSICA = require('../../assets/sounds/musica-piseiro.mp3');
 export const VOL_EFEITOS = 0.8;
-export const VOL_MUSICA = 0.3;
+export const VOL_MUSICA = 0.12; // bem baixinha, de fundo (pedido do Alexandre)
