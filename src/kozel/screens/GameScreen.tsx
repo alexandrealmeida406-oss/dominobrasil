@@ -58,7 +58,6 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   const [dragging, setDragging] = useState<TileT | null>(null);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<'emoji' | 'phrase' | 'menu' | null>(null);
-  const [muted, setMuted] = useState(false);
   const [hint, setHint] = useState<{ text: string; at: number } | null>(null);
   const [tick, setTick] = useState(Date.now());
   const now = nowOverride ?? tick;
@@ -138,6 +137,12 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   const somVisto = useRef({ moveNo: g.moveNo, dealNo: g.dealNo ?? g.round });
   const somIniciado = useRef(false);
   const ultimoPassou = useRef(0);
+  const [somAberto, setSomAberto] = useState(false);
+  useEffect(() => {
+    if (!somAberto) return;
+    const id = setTimeout(() => setSomAberto(false), 5000); // fecha sozinho
+    return () => clearTimeout(id);
+  }, [somAberto, som]);
   const somTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
     const prev = somVisto.current;
@@ -299,7 +304,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
     const la = g.lastAction;
     if (la && la.type === 'pass' && la.seat === seat && now - moveSeenAt < 2200) return <Bubble kind="pass" text="" />;
     const b = room.bubbles?.[g.players[seat].uid];
-    if (b && now - b.at < 3500 && (!muted || seat === me)) return <Bubble kind={EMOJIS.includes(b.text) || !!STICKERS[b.text] ? 'emoji' : 'phrase'} text={b.text} />;
+    if (b && now - b.at < 3500) return <Bubble kind={EMOJIS.includes(b.text) || !!STICKERS[b.text] ? 'emoji' : 'phrase'} text={b.text} />;
     return null;
   }
 
@@ -418,16 +423,38 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
         <Text style={styles.byCount}>{g.boneyard.length}</Text>
       </Pressable>
 
+      {/* som da mesa: um botão só; ao tocar abre Música e Sons (pedras, Olê...) */}
+      <View style={{ position: 'absolute', left: W * 0.862, top: H * 0.305, zIndex: 40 }}>
+        <Pressable
+          onPress={() => setSomAberto(!somAberto)}
+          style={[styles.chatBtn, !som.musica && !som.efeitos && styles.somOffBtn, { width: W * 0.057, height: H * 0.08 }]}
+        >
+          <Text style={{ fontSize: H * 0.042 }}>{som.musica || som.efeitos ? '🔊' : '🔇'}</Text>
+        </Pressable>
+        {somAberto && (
+          <View style={[styles.somPop, { right: W * 0.057 + 8, top: -H * 0.02 }]}>
+            {[
+              { k: 'musica' as const, label: '🎵 Música', on: som.musica },
+              { k: 'efeitos' as const, label: '🔔 Sons', on: som.efeitos },
+            ].map((b) => (
+              <Pressable key={b.k} onPress={() => setSoundPrefs({ [b.k]: !b.on })} style={[styles.somItem, b.on && styles.somOn]}>
+                <Text style={styles.somTxt} numberOfLines={1}>{b.label}</Text>
+                <Text style={[styles.somSub, { marginTop: 0, marginLeft: 8 }]}>{b.on ? 'ligado' : 'desligado'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
+
       {/* chat */}
-      <View style={{ position: 'absolute', left: W * 0.862, top: H * 0.335 }}>
+      <View style={{ position: 'absolute', left: W * 0.862, top: H * 0.395 }}>
         {[
-          { k: 'mute', icon: muted ? '🔇' : '🔒' },
           { k: 'emoji', icon: '🙂' },
           { k: 'phrase', icon: '💬' },
         ].map((b) => (
           <Pressable
             key={b.k}
-            onPress={() => (b.k === 'mute' ? setMuted(!muted) : setPanel(panel === b.k ? null : (b.k as 'emoji' | 'phrase')))}
+            onPress={() => setPanel(panel === b.k ? null : (b.k as 'emoji' | 'phrase'))}
             style={[styles.chatBtn, { width: W * 0.057, height: H * 0.08, marginBottom: H * 0.01 }]}
           >
             <Text style={{ fontSize: H * 0.042 }}>{b.icon}</Text>
@@ -786,6 +813,10 @@ const styles = StyleSheet.create({
   boneyardOn: { borderWidth: 2, borderColor: '#ffd84a', backgroundColor: 'rgba(60,50,10,0.9)' },
   byTile: { width: 12, height: 22, borderRadius: 2, backgroundColor: '#cfcfcf', borderWidth: 1, borderColor: '#888' },
   byCount: { color: '#ddd', fontWeight: '800', marginTop: 4, fontSize: 15 },
+  somPop: { position: 'absolute', backgroundColor: 'rgba(30,26,46,0.96)', borderRadius: 10, padding: 6, gap: 6 },
+  somItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minWidth: 190, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: '#3a3352', borderWidth: 2, borderColor: '#4a4362' },
+  somOffBtn: { backgroundColor: '#5a5560', borderBottomColor: '#3a3540' },
+  somRisco: { position: 'absolute', height: 3, backgroundColor: '#ff4d4d', borderRadius: 2, transform: [{ rotate: '-35deg' }] },
   chatBtn: { backgroundColor: '#2f8fe6', borderRadius: 8, borderBottomWidth: 4, borderBottomColor: '#1a5fa6', alignItems: 'center', justifyContent: 'center' },
   gear: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: '#2f8fe6', alignItems: 'center', justifyContent: 'center' },
   hand: { position: 'absolute', flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', zIndex: 40 },
