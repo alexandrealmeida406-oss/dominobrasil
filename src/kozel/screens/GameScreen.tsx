@@ -350,6 +350,15 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
 
   // LAMBRETINHA: o jogo acabou e o(s) perdedor(es) não fizeram nenhum ponto (4 a 0)
   const lambreta = g.phase === 'gameOver' && g.winnerSide !== null && g.scores.every((v, i) => i === g.winnerSide || v === 0);
+  // LAMBRETINHA: "Olê!" na voz do Alexandre, depois da batida e da vitória/derrota
+  const oleTocou = useRef<string | null>(null);
+  useEffect(() => {
+    const chave = `${g.dealNo ?? g.round}-${g.moveNo}`;
+    if (!lambreta || oleTocou.current === chave) return;
+    oleTocou.current = chave;
+    const id = setTimeout(() => playSfx('passou'), 2600);
+    return () => clearTimeout(id);
+  }, [lambreta]);
   const lambretaVitimas = !lambreta
     ? ''
     : g.settings.teams
@@ -785,7 +794,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   );
 }
 
-/** "Olê!" ao passar a vez: desligado por enquanto (pedido do Alexandre — ficou repetitivo). O áudio continua no projeto. */
+/** "Olê!" ao passar a vez: desligado (ficou repetitivo). Agora o Olê toca só na LAMBRETINHA. */
 const OLE_LIGADO = false;
 
 /** A pedra de saída voa depois que a distribuição termina (ms). */
