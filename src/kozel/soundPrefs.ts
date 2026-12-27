@@ -1,4 +1,4 @@
-// Preferências de som (salvas no celular): efeitos das pedras e música de piseiro.
+// Preferências de som (salvas no celular): efeitos das pedras e música do clube.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface SoundPrefs {

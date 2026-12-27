@@ -128,7 +128,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   // ---------- sons ----------
   const [som, setSom] = useState<SoundPrefs>(getSoundPrefs());
   useEffect(() => onSoundPrefs(setSom), []);
-  // música de piseiro enquanto a partida está na tela (se o jogador ligou)
+  // música do clube enquanto a partida está na tela (se o jogador ligou)
   useEffect(() => {
     if (course) return;
     setMusicActive(true);
