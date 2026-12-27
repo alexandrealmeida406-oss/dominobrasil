@@ -1,7 +1,7 @@
 // Som no site / iPhone (Web Audio). O navegador só libera som depois do primeiro toque na tela.
 import { Asset } from 'expo-asset';
-import { getSoundPrefs, onSoundPrefs } from './soundPrefs';
-import { MUSICA, SFX, Sfx, VOL_EFEITOS, VOL_MUSICA } from './soundFiles';
+import { getSoundPrefs, onSoundPrefs, proximaMusica } from './soundPrefs';
+import { MUSICA, MUSICA_INICIOS, SFX, Sfx, VOL_EFEITOS, VOL_MUSICA } from './soundFiles';
 
 type Ctx = AudioContext;
 let ctx: Ctx | null = null;
@@ -10,6 +10,7 @@ let musicSrc: AudioBufferSourceNode | null = null;
 let musicGain: GainNode | null = null;
 let musicWanted = false;
 let started = false;
+let inicio = 0; // onde a música desta partida começa
 
 function getCtx(): Ctx | null {
   if (ctx) return ctx;
@@ -93,16 +94,18 @@ function syncMusic() {
       return;
     }
     musicGain = ctx.createGain();
-    musicGain.gain.value = VOL_MUSICA;
+    musicGain.gain.setValueAtTime(0, ctx.currentTime); // entra suave
+    musicGain.gain.linearRampToValueAtTime(VOL_MUSICA, ctx.currentTime + 1.5);
     musicSrc = ctx.createBufferSource();
     musicSrc.buffer = b;
     musicSrc.loop = true;
     musicSrc.connect(musicGain).connect(ctx.destination);
-    musicSrc.start();
+    musicSrc.start(0, inicio);
   });
 }
 
 export function setMusicActive(on: boolean) {
+  if (on && !musicWanted) inicio = MUSICA_INICIOS[proximaMusica(MUSICA_INICIOS.length)];
   musicWanted = on;
   if (on && getCtx()) (Object.keys(SFX) as Sfx[]).forEach((k) => load(k)); // partida abriu: deixa os sons prontos
   if (getCtx()) syncMusic();

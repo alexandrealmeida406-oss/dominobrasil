@@ -27,7 +27,7 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 ## Próxima versão (14) — pronto, não publicado
 - **Sons**: pedra batendo na mesa (3 variações), batida forte ao bater/fechar, comprar, embaralhar, vitória e derrota.
   Feitos do zero para o jogo (sem direitos de terceiros). Não cortam a música que a pessoa já estiver ouvindo.
-- **Música** (feita pelo Alexandre em outra IA): Roda de Boteco → Choro na Mesa → Xote da Resenha, emendadas sem corte (1 min 43 s), bem baixinha, só durante a partida.
+- **Música** (feita pelo Alexandre em outra IA): Roda de Boteco → Choro na Mesa → Xote da Resenha, emendadas sem corte (1 min 43 s), bem baixinha, só durante a partida. Cada partida começa por uma música diferente (alterna e lembra no celular), entrando suave.
 - Menu da partida (⚙️): botões **🔊 Sons** e **🎵 Música**, salvos no celular. Padrão: sons ligados, música desligada.
 - **Pedra de saída voando**: espera a distribuição terminar e voa da mão de quem saiu até o centro.
 

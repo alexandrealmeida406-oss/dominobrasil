@@ -13,3 +13,6 @@ export type Sfx = keyof typeof SFX;
 export const MUSICA = require('../../assets/sounds/musica-clube.mp3');
 export const VOL_EFEITOS = 0.8;
 export const VOL_MUSICA = 0.15; // bem baixinha, de fundo (pedido do Alexandre)
+
+// onde cada música começa dentro do arquivo emendado (s): Roda de Boteco, Choro na Mesa, Xote da Resenha
+export const MUSICA_INICIOS = [1.5, 36.96, 68.04];

@@ -9,6 +9,19 @@ const KEY = 'dominoPonta.som.v1';
 let prefs: SoundPrefs = { efeitos: true, musica: false }; // padrão: pedras com som, música desligada
 const subs = new Set<(p: SoundPrefs) => void>();
 
+// cada partida começa por uma música diferente (vai alternando e lembra no celular)
+const PROX_KEY = 'dominoPonta.musicaProx.v1';
+let prox = 0;
+AsyncStorage.getItem(PROX_KEY)
+  .then((v) => (prox = Number(v) || 0))
+  .catch(() => {});
+export function proximaMusica(total: number): number {
+  const i = prox % total;
+  prox = (i + 1) % total;
+  AsyncStorage.setItem(PROX_KEY, String(prox)).catch(() => {});
+  return i;
+}
+
 AsyncStorage.getItem(KEY)
   .then((raw) => {
     if (raw) {

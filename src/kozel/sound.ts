@@ -1,13 +1,14 @@
 // Som no app Android/iOS nativo (expo-audio).
 import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { AppState } from 'react-native';
-import { getSoundPrefs, onSoundPrefs } from './soundPrefs';
-import { MUSICA, SFX, Sfx, VOL_EFEITOS, VOL_MUSICA } from './soundFiles';
+import { getSoundPrefs, onSoundPrefs, proximaMusica } from './soundPrefs';
+import { MUSICA, MUSICA_INICIOS, SFX, Sfx, VOL_EFEITOS, VOL_MUSICA } from './soundFiles';
 
 let ready = false;
 const players: Partial<Record<Sfx, AudioPlayer>> = {};
 let music: AudioPlayer | null = null;
 let musicWanted = false; // a tela da partida está aberta
+let inicio: number | null = null; // partida nova: pula para a música da vez
 
 function init() {
   if (ready) return;
@@ -42,7 +43,11 @@ function syncMusic() {
         music.loop = true;
         music.volume = VOL_MUSICA;
       }
-      music.play();
+      if (inicio !== null) {
+        const pos = inicio;
+        inicio = null;
+        music.seekTo(pos).then(() => music?.play()).catch(() => music?.play());
+      } else music.play();
     } else music?.pause();
   } catch {}
 }
@@ -50,6 +55,7 @@ function syncMusic() {
 /** Liga a música ambiente enquanto a partida está na tela (se o jogador quiser). */
 export function setMusicActive(on: boolean) {
   init();
+  if (on && !musicWanted) inicio = MUSICA_INICIOS[proximaMusica(MUSICA_INICIOS.length)];
   musicWanted = on;
   syncMusic();
 }
