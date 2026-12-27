@@ -1,0 +1,15 @@
+// Sons do jogo — feitos do zero para o Clube do Dominó (sem direitos de terceiros).
+export const SFX = {
+  pedra1: require('../../assets/sounds/pedra1.mp3'),
+  pedra2: require('../../assets/sounds/pedra2.mp3'),
+  pedra3: require('../../assets/sounds/pedra3.mp3'),
+  batida: require('../../assets/sounds/batida.mp3'),
+  comprar: require('../../assets/sounds/comprar.mp3'),
+  embaralhar: require('../../assets/sounds/embaralhar.mp3'),
+  vitoria: require('../../assets/sounds/vitoria.mp3'),
+  derrota: require('../../assets/sounds/derrota.mp3'),
+};
+export type Sfx = keyof typeof SFX;
+export const MUSICA = require('../../assets/sounds/musica-boteco.mp3');
+export const VOL_EFEITOS = 0.8;
+export const VOL_MUSICA = 0.3;

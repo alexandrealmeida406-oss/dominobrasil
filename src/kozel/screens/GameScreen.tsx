@@ -6,6 +6,8 @@ import { ActivityIndicator, LayoutAnimation, Modal, Platform, Pressable, ScrollV
 import Tile from '../components/Tile';
 import { Avatar, Bubble, PleadFace, Plate, TileCount } from '../components/Seat';
 import { ChainTile, FlyingBack, HandTile, haptic, PopIn } from '../components/Motion';
+import { playSfx, setMusicActive } from '../sound';
+import { getSoundPrefs, onSoundPrefs, setSoundPrefs, SoundPrefs } from '../soundPrefs';
 import { RaioBoard } from '../components/Raio';
 import { useTexts } from '../texts';
 import { showEndGameAd } from '../ads';
@@ -122,6 +124,50 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   useEffect(() => {
     if (g.phase !== 'playing' && g.lastResult?.winnerSide === sideOf(g, me)) haptic('success');
   }, [g.phase]);
+
+  // ---------- sons ----------
+  const [som, setSom] = useState<SoundPrefs>(getSoundPrefs());
+  useEffect(() => onSoundPrefs(setSom), []);
+  // música de boteco enquanto a partida está na tela (se o jogador ligou)
+  useEffect(() => {
+    if (course) return;
+    setMusicActive(true);
+    return () => setMusicActive(false);
+  }, [course]);
+  // pedra batendo na mesa, comprar, embaralhar e fim da partida
+  const somVisto = useRef({ moveNo: g.moveNo, dealNo: g.dealNo ?? g.round });
+  const somIniciado = useRef(false);
+  const somTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => {
+    const prev = somVisto.current;
+    somVisto.current = { moveNo: g.moveNo, dealNo: g.dealNo ?? g.round };
+    const abriuAgora = prev.moveNo === g.moveNo && !somIniciado.current;
+    somIniciado.current = true;
+    const later = (ms: number, f: () => void) => somTimers.current.push(setTimeout(f, ms));
+    if (abriuAgora) {
+      // abriu a tela agora (começo da partida): embaralha e, se já saiu a pedra de saída, toca quando ela chega
+      if (g.phase === 'playing' && g.chain.length <= 1 && !course) {
+        playSfx('embaralhar');
+        if (g.chain.length === 1) later(SAIDA_DELAY + 560, () => playSfx('pedra1'));
+      }
+      return;
+    }
+    if (prev.moveNo === g.moveNo) return;
+    const novaMao = (g.dealNo ?? g.round) !== prev.dealNo && g.phase === 'playing';
+    if (novaMao) playSfx('embaralhar');
+    const a = g.lastAction;
+    if (a?.type === 'play') {
+      const fim = g.phase !== 'playing';
+      // toca quando a pedra encosta na mesa (o voo leva ~0,6 s; a de saída espera a distribuição)
+      const espera = g.chain.length === 1 && (novaMao || now - roundSeenAt < 2400) ? SAIDA_DELAY : 0;
+      later(espera + 560, () => playSfx(fim ? 'batida' : (['pedra1', 'pedra2', 'pedra3'] as const)[g.moveNo % 3]));
+      if (fim && g.lastResult) {
+        const ganhei = g.lastResult.winnerSide === sideOf(g, me);
+        if (g.lastResult.winnerSide !== null) later(1300, () => playSfx(ganhei ? 'vitoria' : 'derrota'));
+      }
+    } else if (a?.type === 'draw') playSfx('comprar');
+  }, [g.moveNo]);
+  useEffect(() => () => somTimers.current.forEach(clearTimeout), []); // saiu da partida: nada de som atrasado
 
   // ---------- jogadas ----------
   async function act(a: Action) {
@@ -258,10 +304,12 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
 
   // voo da última pedra jogada
   function flyFrom(code: number, r: TileRect) {
-    if (!freshMove || !la || la.type !== 'play' || la.tile !== code || g.chain.length <= 1) return null;
+    if (!freshMove || !la || la.type !== 'play' || la.tile !== code) return null; // inclui a pedra de saída (1ª da rodada)
     const target = rectScreen(r);
     const src = la.seat === me ? dropPos.current ?? lastHandPos.current[code] ?? handSlot(0, 1) : seatCenter(la.seat);
-    return { dx: src.x - target.x, dy: src.y - target.y, vertical: true };
+    // pedra de saída jogada junto com a distribuição: voa depois que as pedras chegam nas mãos
+    const delay = g.chain.length === 1 && freshRound ? Math.max(0, SAIDA_DELAY - (now - roundSeenAt)) : 0;
+    return { dx: src.x - target.x, dy: src.y - target.y, vertical: true, delay };
   }
 
   // texto do resultado da partida
@@ -681,6 +729,16 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
         <Pressable style={styles.menuBg} onPress={() => setPanel(null)}>
           <View style={styles.menu}>
             <Text style={styles.menuTitle}>{room.code === 'BOTS' ? 'Partida contra bots' : `Mesa ${room.code}`}</Text>
+            <View style={styles.somRow}>
+              <Pressable style={[styles.somBtn, som.efeitos && styles.somOn]} onPress={() => setSoundPrefs({ efeitos: !som.efeitos })}>
+                <Text style={styles.somTxt}>{som.efeitos ? '🔊' : '🔈'} Sons</Text>
+                <Text style={styles.somSub}>{som.efeitos ? 'ligados' : 'desligados'}</Text>
+              </Pressable>
+              <Pressable style={[styles.somBtn, som.musica && styles.somOn]} onPress={() => setSoundPrefs({ musica: !som.musica })}>
+                <Text style={styles.somTxt}>🎵 Música</Text>
+                <Text style={styles.somSub}>{som.musica ? 'ligada' : 'desligada'}</Text>
+              </Pressable>
+            </View>
             <Pressable style={[styles.bigBtn, { marginBottom: 10 }]} onPress={() => setPanel(null)}>
               <Text style={styles.bigBtnTxt}>CONTINUAR</Text>
             </Pressable>
@@ -693,6 +751,9 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
     </View>
   );
 }
+
+/** A pedra de saída voa depois que a distribuição termina (ms). */
+const SAIDA_DELAY = 1700;
 
 /** Instante em que `key` mudou (para animações e etapas por tempo). */
 function useSeenAt(key: string, now: number) {
@@ -760,4 +821,9 @@ const styles = StyleSheet.create({
   menuBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
   menu: { backgroundColor: '#2a2342', borderRadius: 14, padding: 20, width: 300, alignItems: 'stretch' },
   menuTitle: { color: '#fff', fontWeight: '900', fontSize: 18, textAlign: 'center', marginBottom: 14 },
+  somRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  somBtn: { flex: 1, borderRadius: 10, paddingVertical: 8, alignItems: 'center', backgroundColor: '#3a3352', borderWidth: 2, borderColor: '#4a4362' },
+  somOn: { borderColor: '#ffd84a', backgroundColor: '#4a4030' },
+  somTxt: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  somSub: { color: '#cfc8e0', fontSize: 12, marginTop: 2 },
 });
