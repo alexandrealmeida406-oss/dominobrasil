@@ -172,7 +172,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
         if (g.lastResult.winnerSide !== null) later(1300, () => playSfx(ganhei ? 'vitoria' : 'derrota'));
       }
     } else if (a?.type === 'draw') playSfx('comprar');
-    else if (a?.type === 'pass' && Date.now() - ultimoPassou.current > 1500) {
+    else if (OLE_LIGADO && a?.type === 'pass' && Date.now() - ultimoPassou.current > 1500) {
       // alguém passou a vez: "Olê!" (não repete em cima se vários passam seguidos)
       ultimoPassou.current = Date.now();
       playSfx('passou');
@@ -784,6 +784,9 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
     </View>
   );
 }
+
+/** "Olê!" ao passar a vez: desligado por enquanto (pedido do Alexandre — ficou repetitivo). O áudio continua no projeto. */
+const OLE_LIGADO = false;
 
 /** A pedra de saída voa depois que a distribuição termina (ms). */
 const SAIDA_DELAY = 1700;

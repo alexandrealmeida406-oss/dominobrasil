@@ -25,7 +25,7 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 - Painel mostra a versão do app de cada jogador (v13 em diante; antes: "versão antiga").
 
 ## Próxima versão (14) — pronto, não publicado
-- **Voz "Olê!" do Alexandre** quando alguém passa a vez.
+- Voz "Olê!" ao passar a vez: desligada por enquanto (OLE_LIGADO no GameScreen); o áudio continua no projeto.
 - **Sons**: pedra batendo na mesa (3 variações), batida forte ao bater/fechar, comprar, embaralhar, vitória e derrota.
   Feitos do zero para o jogo (sem direitos de terceiros). Não cortam a música que a pessoa já estiver ouvindo.
 - **Música** (feita pelo Alexandre em outra IA): Roda de Boteco → Choro na Mesa → Xote da Resenha, emendadas sem corte (1 min 43 s), bem baixinha, só durante a partida. Cada partida começa por uma música diferente (alterna e lembra no celular), entrando suave.
