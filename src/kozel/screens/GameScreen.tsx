@@ -137,6 +137,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   // pedra batendo na mesa, comprar, embaralhar e fim da partida
   const somVisto = useRef({ moveNo: g.moveNo, dealNo: g.dealNo ?? g.round });
   const somIniciado = useRef(false);
+  const ultimoPassou = useRef(0);
   const somTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
     const prev = somVisto.current;
@@ -166,6 +167,11 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
         if (g.lastResult.winnerSide !== null) later(1300, () => playSfx(ganhei ? 'vitoria' : 'derrota'));
       }
     } else if (a?.type === 'draw') playSfx('comprar');
+    else if (a?.type === 'pass' && Date.now() - ultimoPassou.current > 1500) {
+      // alguém passou a vez: "Olê!" (não repete em cima se vários passam seguidos)
+      ultimoPassou.current = Date.now();
+      playSfx('passou');
+    }
   }, [g.moveNo]);
   useEffect(() => () => somTimers.current.forEach(clearTimeout), []); // saiu da partida: nada de som atrasado
 

@@ -8,6 +8,7 @@ export const SFX = {
   embaralhar: require('../../assets/sounds/embaralhar.mp3'),
   vitoria: require('../../assets/sounds/vitoria.mp3'),
   derrota: require('../../assets/sounds/derrota.mp3'),
+  passou: require('../../assets/sounds/passou.mp3'), // "Olê" na voz do Alexandre, quando alguém passa a vez
 };
 export type Sfx = keyof typeof SFX;
 export const MUSICA = require('../../assets/sounds/musica-clube.mp3');
