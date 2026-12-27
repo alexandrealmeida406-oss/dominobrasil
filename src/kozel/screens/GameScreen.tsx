@@ -58,7 +58,6 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   const [dragging, setDragging] = useState<TileT | null>(null);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<'emoji' | 'phrase' | 'menu' | null>(null);
-  const [muted, setMuted] = useState(false);
   const [hint, setHint] = useState<{ text: string; at: number } | null>(null);
   const [tick, setTick] = useState(Date.now());
   const now = nowOverride ?? tick;
@@ -305,7 +304,7 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
     const la = g.lastAction;
     if (la && la.type === 'pass' && la.seat === seat && now - moveSeenAt < 2200) return <Bubble kind="pass" text="" />;
     const b = room.bubbles?.[g.players[seat].uid];
-    if (b && now - b.at < 3500 && (!muted || seat === me)) return <Bubble kind={EMOJIS.includes(b.text) || !!STICKERS[b.text] ? 'emoji' : 'phrase'} text={b.text} />;
+    if (b && now - b.at < 3500) return <Bubble kind={EMOJIS.includes(b.text) || !!STICKERS[b.text] ? 'emoji' : 'phrase'} text={b.text} />;
     return null;
   }
 
@@ -450,13 +449,12 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
       {/* chat */}
       <View style={{ position: 'absolute', left: W * 0.862, top: H * 0.395 }}>
         {[
-          { k: 'mute', icon: muted ? '🔇' : '🔒' },
           { k: 'emoji', icon: '🙂' },
           { k: 'phrase', icon: '💬' },
         ].map((b) => (
           <Pressable
             key={b.k}
-            onPress={() => (b.k === 'mute' ? setMuted(!muted) : setPanel(panel === b.k ? null : (b.k as 'emoji' | 'phrase')))}
+            onPress={() => setPanel(panel === b.k ? null : (b.k as 'emoji' | 'phrase'))}
             style={[styles.chatBtn, { width: W * 0.057, height: H * 0.08, marginBottom: H * 0.01 }]}
           >
             <Text style={{ fontSize: H * 0.042 }}>{b.icon}</Text>
