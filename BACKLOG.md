@@ -27,7 +27,7 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 ## Próxima versão (14) — pronto, não publicado
 - **Sons**: pedra batendo na mesa (3 variações), batida forte ao bater/fechar, comprar, embaralhar, vitória e derrota.
   Feitos do zero para o jogo (sem direitos de terceiros). Não cortam a música que a pessoa já estiver ouvindo.
-- **Música de piseiro** (sanfona de teclado, bumbo, palma, triângulo e baixo no balanço do baião), loop de 58 s, só durante a partida.
+- **Música de piseiro** (sanfona de teclado, bumbo, palma, triângulo e baixo no balanço do baião), loop de 55 s, clima alegre de "dancinha do piseiro" (melodia própria), só durante a partida.
 - Menu da partida (⚙️): botões **🔊 Sons** e **🎵 Música**, salvos no celular. Padrão: sons ligados, música desligada.
 - **Pedra de saída voando**: espera a distribuição terminar e voa da mão de quem saiu até o centro.
 
