@@ -98,6 +98,10 @@
           "hidden": true,
           "enforceContrast": false
         }
+      ],
+      [
+        "expo-audio",
+        { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }
       ]
     ]
   }

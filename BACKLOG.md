@@ -24,9 +24,15 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
   Fica amarelo "⬆️ Nova versão" quando config/textos → versaoAtual (Firebase) for maior que a do celular.
 - Painel mostra a versão do app de cada jogador (v13 em diante; antes: "versão antiga").
 
+## Próxima versão (14) — pronto, não publicado
+- **Voz "Olê!" do Alexandre** quando alguém passa a vez.
+- **Sons**: pedra batendo na mesa (3 variações), batida forte ao bater/fechar, comprar, embaralhar, vitória e derrota.
+  Feitos do zero para o jogo (sem direitos de terceiros). Não cortam a música que a pessoa já estiver ouvindo.
+- **Música** (feita pelo Alexandre em outra IA): Roda de Boteco → Choro na Mesa → Xote da Resenha, emendadas sem corte (1 min 43 s), bem baixinha, só durante a partida. Cada partida começa por uma música diferente (alterna e lembra no celular), entrando suave.
+- Menu da partida (⚙️): botões **🔊 Sons** e **🎵 Música**, salvos no celular. Padrão: sons ligados, música desligada.
+- **Pedra de saída voando**: espera a distribuição terminar e voa da mão de quem saiu até o centro.
+
 ## Backlog (versões futuras)
-- **Animação da pedra de saída** — hoje a primeira pedra da rodada (a saída) aparece de uma vez na mesa.
-  Fazer ela voar da mão do jogador até o centro, igual às pedras seguintes (que já têm a animação boa).
 - **Presença a cada 60 s / fora do documento da mesa** — só depois que todos estiverem na 12+ (as versões 10/11 acham que saiu quem some por 40 s).
 - **"Jogar online" com lista de mesas e escolha de assento** — testar muito bem.
 - **JavaScript inicial (~500 KB comprimido)** — medido: Firestore 434 KB, React Native Web 234 KB, React DOM 203 KB,

@@ -23,7 +23,7 @@ export function ChainTile({
   horizontal,
   left,
   top,
-  from,
+  from: fromProp,
 }: {
   a: number;
   b: number;
@@ -31,12 +31,22 @@ export function ChainTile({
   horizontal: boolean;
   left: number;
   top: number;
-  from: { dx: number; dy: number; vertical: boolean } | null;
+  from: { dx: number; dy: number; vertical: boolean; delay?: number } | null;
 }) {
+  // o voo usa o ponto de partida do momento em que a pedra entrou (a mesa re-renderiza durante o voo)
+  const from = useRef(fromProp).current;
   const t = useRef(new Animated.Value(from ? 0 : 1)).current;
+  const shown = useRef(new Animated.Value(from?.delay ? 0 : 1)).current;
   useEffect(() => {
     if (!from) return;
-    Animated.timing(t, { toValue: 1, duration: 680, easing: Easing.bezier(0.25, 0.1, 0.25, 1), useNativeDriver: true }).start(() => haptic());
+    // pedra de saída: espera a distribuição terminar escondida, depois voa da mão de quem saiu
+    const go = () => {
+      shown.setValue(1);
+      Animated.timing(t, { toValue: 1, duration: 680, easing: Easing.bezier(0.25, 0.1, 0.25, 1), useNativeDriver: true }).start(() => haptic());
+    };
+    if (!from.delay) return go();
+    const id = setTimeout(go, from.delay);
+    return () => clearTimeout(id);
   }, []);
   // quando a mesa se reorganiza (pedras encolhem / a fila vira), a pedra desliza e encolhe suave até o lugar novo
   const moveX = useRef(new Animated.Value(0)).current;
@@ -70,6 +80,7 @@ export function ChainTile({
         left,
         top,
         zIndex: from ? 30 : 1,
+        opacity: shown,
         transform: [
           { translateX: Animated.add(moveX, t.interpolate({ inputRange: [0, 1], outputRange: [from?.dx ?? 0, 0] })) },
           { translateY: Animated.add(moveY, t.interpolate({ inputRange: [0, 1], outputRange: [from?.dy ?? 0, 0] })) },
