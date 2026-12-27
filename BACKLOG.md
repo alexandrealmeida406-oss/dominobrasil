@@ -20,6 +20,9 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 ## Próxima versão (13) — pronto, não publicado
 - Faixa da LAMBRETINHA e placar do fim de jogo cabendo em celular baixinho (rola se não couber).
 - Login com Google aparecendo na hora (antes só ao fechar e abrir o app — caso do Silvio).
+- Botão "Atualizar app" no cantinho da tela inicial (Android): abre a Play (ou a página do APK).
+  Fica amarelo "⬆️ Nova versão" quando config/textos → versaoAtual (Firebase) for maior que a do celular.
+- Painel mostra a versão do app de cada jogador (v13 em diante; antes: "versão antiga").
 
 ## Backlog (versões futuras)
 - **Animação da pedra de saída** — hoje a primeira pedra da rodada (a saída) aparece de uma vez na mesa.

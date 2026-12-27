@@ -1,7 +1,7 @@
 // Tela inicial — cartão do modo "Clube do Dominó" com JOGAR ONLINE / CONTRA BOTS,
 // perfil (avatar + apelido, salvos no celular) e a barra inferior de opções.
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 const LOGO = require('../../../assets/logo.png');
 import { isRotated } from '../webScale';
 import FaceAvatar, { AVATARS } from '../components/avatars';
@@ -11,7 +11,7 @@ import { pickProfilePhoto } from '../photo';
 import { Profile } from '../storage';
 import { googleLoginAvailable } from '../firebase';
 import { useTexts } from '../texts';
-import { VERSAO } from '../version';
+import { CANAL, VERSAO } from '../version';
 
 interface Props {
   busy: boolean;
@@ -39,6 +39,14 @@ const MODES = [
   { key: '2x2', label: '2X2', capacity: 4 as const, teams: true },
   { key: '4', label: '4', capacity: 4 as const, teams: false },
 ];
+
+/** Abre onde atualizar: Play Store (app da Play) ou a página do APK (app baixado do site). */
+function abrirAtualizacao() {
+  const play = 'market://details?id=br.com.clubedomino.app';
+  const playWeb = 'https://play.google.com/store/apps/details?id=br.com.clubedomino.app';
+  if (CANAL === 'apk') return Linking.openURL('https://clubedodomino.com.br/android').catch(() => {});
+  Linking.openURL(play).catch(() => Linking.openURL(playWeb).catch(() => {}));
+}
 
 export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onGoogleSafari, onSignOut, onDeleteAccount }: Props) {
   const { width: W, height: H } = useWindowDimensions();
@@ -91,7 +99,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
       setCopied(false);
     }
   };
-  const { aviso } = useTexts(); // recado editável no Firebase (config/textos → aviso) // celular pequeno deitado: barra de cima compacta
+  const { aviso, versaoAtual } = useTexts(); // recado editável no Firebase (config/textos → aviso) // celular pequeno deitado: barra de cima compacta
   const m = MODES.find((x) => x.key === mode)!;
   const opt: RoomOptions = { capacity: m.capacity, teams: m.teams, target };
 
@@ -267,7 +275,16 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
 
       {/* barra inferior */}
       <View style={[styles.bottom, { height: H * 0.27 }]}>
-        <Text style={styles.versao} pointerEvents="none">v{VERSAO}</Text>
+        {Platform.OS === 'android' ? (
+          // app Android: tocar abre a loja para atualizar (Play) ou a página do APK; destaca quando há versão nova
+          <Pressable onPress={abrirAtualizacao} style={[styles.versaoBtn, versaoAtual > VERSAO && styles.versaoNova]} hitSlop={8}>
+            <Text style={[styles.versaoTxt, versaoAtual > VERSAO && { color: '#1a1200' }]}>
+              {versaoAtual > VERSAO ? `⬆️ Nova versão (v${versaoAtual}) · Atualizar` : `v${VERSAO} · Atualizar app`}
+            </Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.versao} pointerEvents="none">v{VERSAO}</Text>
+        )}
         {onClub && (
           <Pressable onPress={onClub} hitSlop={8} style={[styles.clubBig, narrow && { paddingHorizontal: 8, paddingVertical: 5 }]}>
             <Text style={[styles.clubBigIcon, narrow && { fontSize: 17 }]}>📖</Text>
@@ -412,6 +429,9 @@ const styles = StyleSheet.create({
   hint: { color: '#f2d27a', fontSize: 12, fontWeight: '700' },
   hintCard: { color: '#ffe38a', fontSize: 12, fontWeight: '800', textAlign: 'center', marginTop: 2, marginBottom: 2 },
   error: { color: '#ff8a80', marginTop: 2, fontSize: 12, textAlign: 'center', paddingHorizontal: 20 },
+  versaoBtn: { position: 'absolute', left: 6, bottom: 2, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 },
+  versaoNova: { backgroundColor: '#ffd84a' },
+  versaoTxt: { color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '800' },
   versao: { position: 'absolute', left: 8, bottom: 3, color: 'rgba(255,255,255,0.45)', fontSize: 11, fontWeight: '700' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(3,30,40,0.95)', flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', borderTopWidth: 2, borderTopColor: '#e2b23f', paddingBottom: 22 }, // espaço para o "Fechar app"
   segTitle: { color: '#cfe8da', fontWeight: '700', fontSize: 15, marginBottom: 6 },

@@ -715,6 +715,7 @@ export interface UserInfo {
   google: boolean;
   email: string;
   platform: string; // android | ios | web | site-iphone | site-android | computador
+  versao?: number; // versão do app (a partir da 13)
 }
 
 /** Marca "estou com o app aberto" (ao abrir e a cada minuto). */

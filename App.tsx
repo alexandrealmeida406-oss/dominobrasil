@@ -1,5 +1,5 @@
 // Clube do Dominó — tela raiz: Início → (Contra bots | Online: Espera "VS" → Mesa).
-import { CANAL } from './src/kozel/version';
+import { CANAL, VERSAO } from './src/kozel/version';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar'; // esconde hora/bateria/wifi também no Android novo (tela cheia)
@@ -212,7 +212,7 @@ export default function App() {
   const trackedOpen = useRef(false);
   useEffect(() => {
     if (!uid || !profileLoaded || !name) return;
-    const info = () => ({ name, avatar: avatar || 'a1', photo: photo || '', google: !!google, email: google?.email ?? '', platform });
+    const info = () => ({ name, avatar: avatar || 'a1', photo: photo || '', google: !!google, email: google?.email ?? '', platform, versao: VERSAO });
     trackUser(uid, info(), !trackedOpen.current).catch(() => {});
     trackedOpen.current = true;
     // QA DOM-09: a cada 3 min e só com o app na tela (antes: todo minuto, mesmo em segundo plano)

@@ -4,6 +4,7 @@
 //   frasesBots   (lista) — o que os bots mandam de vez em quando
 //   lambretinha  (texto) — faixa quando alguém perde de 4 a 0
 //   aviso        (texto) — recado na tela inicial (vazio = não mostra)
+//   versaoAtual  (número) — última versão liberada na Play; quem estiver abaixo vê "Nova versão — Atualizar"
 // O app lê ao abrir; se o Firebase falhar, usa os textos abaixo.
 import { useSyncExternalStore } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -15,6 +16,7 @@ export interface Texts {
   frasesBots: string[];
   lambretinha: string;
   aviso: string;
+  versaoAtual: number;
 }
 
 export const DEFAULT_TEXTS: Texts = {
@@ -22,6 +24,7 @@ export const DEFAULT_TEXTS: Texts = {
   frasesBots: BOT_PHRASES,
   lambretinha: '🛵 LAMBRETINHA!!!!',
   aviso: '',
+  versaoAtual: 0,
 };
 
 let current: Texts = DEFAULT_TEXTS;
@@ -51,6 +54,7 @@ export async function loadTexts(): Promise<void> {
       frasesBots: cleanList(d.frasesBots, DEFAULT_TEXTS.frasesBots),
       lambretinha: typeof d.lambretinha === 'string' && d.lambretinha.trim() ? d.lambretinha.trim() : DEFAULT_TEXTS.lambretinha,
       aviso: typeof d.aviso === 'string' ? d.aviso.trim() : '',
+      versaoAtual: typeof (d as any).versaoAtual === 'number' ? (d as any).versaoAtual : 0,
     };
     listeners.forEach((l) => l());
   } catch {

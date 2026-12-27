@@ -101,7 +101,7 @@ export default function AdminScreen({ onBack }: { onBack: () => void }) {
             {u.name || 'Sem nome'} <Text style={styles.small}>{u.google ? `· Google${u.email ? ` (${u.email})` : ''}` : '· visitante'}</Text>
           </Text>
           <Text style={styles.small}>
-            {PLAT[u.platform ?? ''] ?? u.platform ?? '—'} · {on ? '🟢 com o app aberto' : `visto ${ago(u.lastSeen, now)}`} · abriu {u.opens ?? 0}x
+            {PLAT[u.platform ?? ''] ?? u.platform ?? '—'} · {(u as any).versao ? `v${(u as any).versao}` : 'versão antiga'} · {on ? '🟢 com o app aberto' : `visto ${ago(u.lastSeen, now)}`} · abriu {u.opens ?? 0}x
           </Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
