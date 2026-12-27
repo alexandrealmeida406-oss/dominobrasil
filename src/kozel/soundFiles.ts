@@ -1,4 +1,4 @@
-// Sons do jogo — feitos do zero para o Clube do Dominó (sem direitos de terceiros).
+// Sons do jogo (música: piseiro) — feitos do zero para o Clube do Dominó (sem direitos de terceiros).
 export const SFX = {
   pedra1: require('../../assets/sounds/pedra1.mp3'),
   pedra2: require('../../assets/sounds/pedra2.mp3'),
@@ -10,6 +10,6 @@ export const SFX = {
   derrota: require('../../assets/sounds/derrota.mp3'),
 };
 export type Sfx = keyof typeof SFX;
-export const MUSICA = require('../../assets/sounds/musica-boteco.mp3');
+export const MUSICA = require('../../assets/sounds/musica-piseiro.mp3');
 export const VOL_EFEITOS = 0.8;
 export const VOL_MUSICA = 0.3;
