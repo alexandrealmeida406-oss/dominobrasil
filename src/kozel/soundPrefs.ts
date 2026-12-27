@@ -6,7 +6,7 @@ export interface SoundPrefs {
   musica: boolean;
 }
 const KEY = 'dominoPonta.som.v1';
-let prefs: SoundPrefs = { efeitos: true, musica: false }; // padrão: pedras com som, música desligada
+let prefs: SoundPrefs = { efeitos: true, musica: true }; // padrão: tudo ligado (música bem baixinha)
 const subs = new Set<(p: SoundPrefs) => void>();
 
 // cada partida começa por uma música diferente (vai alternando e lembra no celular)

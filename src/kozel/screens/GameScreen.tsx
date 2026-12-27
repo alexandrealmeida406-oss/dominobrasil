@@ -418,8 +418,25 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
         <Text style={styles.byCount}>{g.boneyard.length}</Text>
       </Pressable>
 
+      {/* som da mesa: música e sons (pedras, Olê...) — liga/desliga com um toque */}
+      <View style={{ position: 'absolute', left: W * 0.862, top: H * 0.215 }}>
+        {[
+          { k: 'musica' as const, icon: '🎵', on: som.musica },
+          { k: 'efeitos' as const, icon: '🔊', on: som.efeitos },
+        ].map((b) => (
+          <Pressable
+            key={b.k}
+            onPress={() => setSoundPrefs({ [b.k]: !b.on })}
+            style={[styles.chatBtn, !b.on && styles.somOffBtn, { width: W * 0.057, height: H * 0.08, marginBottom: H * 0.01 }]}
+          >
+            <Text style={{ fontSize: H * 0.042, opacity: b.on ? 1 : 0.85 }}>{b.icon}</Text>
+            {!b.on && <View style={[styles.somRisco, { width: W * 0.05 }]} />}
+          </Pressable>
+        ))}
+      </View>
+
       {/* chat */}
-      <View style={{ position: 'absolute', left: W * 0.862, top: H * 0.335 }}>
+      <View style={{ position: 'absolute', left: W * 0.862, top: H * 0.395 }}>
         {[
           { k: 'mute', icon: muted ? '🔇' : '🔒' },
           { k: 'emoji', icon: '🙂' },
@@ -786,6 +803,8 @@ const styles = StyleSheet.create({
   boneyardOn: { borderWidth: 2, borderColor: '#ffd84a', backgroundColor: 'rgba(60,50,10,0.9)' },
   byTile: { width: 12, height: 22, borderRadius: 2, backgroundColor: '#cfcfcf', borderWidth: 1, borderColor: '#888' },
   byCount: { color: '#ddd', fontWeight: '800', marginTop: 4, fontSize: 15 },
+  somOffBtn: { backgroundColor: '#5a5560', borderBottomColor: '#3a3540' },
+  somRisco: { position: 'absolute', height: 3, backgroundColor: '#ff4d4d', borderRadius: 2, transform: [{ rotate: '-35deg' }] },
   chatBtn: { backgroundColor: '#2f8fe6', borderRadius: 8, borderBottomWidth: 4, borderBottomColor: '#1a5fa6', alignItems: 'center', justifyContent: 'center' },
   gear: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: '#2f8fe6', alignItems: 'center', justifyContent: 'center' },
   hand: { position: 'absolute', flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', zIndex: 40 },
