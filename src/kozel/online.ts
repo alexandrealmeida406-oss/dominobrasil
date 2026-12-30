@@ -425,10 +425,11 @@ function recordGameOver(tx: Transaction, before: GameState, after: GameState, co
     );
   });
 
-  // FEATURE-01: Ranking — Duplas Reais (2X2 com 4 pessoas, sem bot em nenhum momento)
+  // FEATURE-01: Ranking — Duplas Reais (2X2 com 4 pessoas). Vale mesmo se o automático jogou por
+  // alguém que saiu da mesa (decisão do Alexandre, 30/12/2026): a vitória da dupla conta sempre.
   const allHuman = after.players.length === 4 && after.players.every((p) => !isBot(p.uid));
   const distinct = new Set(after.players.map((p) => p.uid)).size === 4;
-  if (after.settings.teams && allHuman && distinct && !botTouched) {
+  if (after.settings.teams && allHuman && distinct) {
     [0, 1].forEach((t) => {
       const sorted = [after.players[t], after.players[t + 2]].sort((a, b) => (a.uid < b.uid ? -1 : 1));
       const won = t === win;
