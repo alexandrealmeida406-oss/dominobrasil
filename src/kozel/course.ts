@@ -194,7 +194,7 @@ export function roundOver(g: GameState): Lesson[] {
     const next = (g.roundStarter + 1) % g.players.length;
     out.push({
       title: 'Quem sai na próxima?',
-      text: `A 6-6 só decide a saída da PRIMEIRA partida. Depois a saída vai girando no sentido horário: quem sai na próxima é ${who(g, next)}, com a pedra que quiser.`,
+      text: `A 6-6 só decide a saída da PRIMEIRA partida. Depois a saída vai girando no sentido anti-horário: quem sai na próxima é ${who(g, next)}, com a pedra que quiser.`,
     });
   }
   return out;
@@ -211,7 +211,7 @@ export const INTRO: Lesson[] = [
   },
   {
     title: 'As duplas (2X2)',
-    text: 'São 4 jogadores em 2 duplas. Seu parceiro é o Lula, sentado na sua FRENTE. Boulos e Renan Santos, dos lados, são a dupla adversária. A vez gira no sentido horário.',
+    text: 'São 4 jogadores em 2 duplas. Seu parceiro é o Lula, sentado na sua FRENTE. Boulos e Renan Santos, dos lados, são a dupla adversária. A vez gira no sentido anti-horário.',
   },
   {
     title: 'A distribuição',
@@ -231,7 +231,7 @@ export const FISH_INTRO: Lesson = {
 export const OUTRO: Lesson[] = [
   {
     title: 'Resumo das regras',
-    text: '• Na 1ª partida sai a 6-6; depois a saída gira no sentido horário\n• Encaixe número com número nas pontas\n• Dobre fica atravessado\n• Sem pedra que encaixe: passa\n• Bateu (acabou as pedras): a dupla ganha a partida\n• Fechou naturalmente: ganha a menor soma\n• Não vale fechar de propósito\n• Raio de 4; 4 x 0 é lambretinha\n• 5 dobres: pode voltar a mão',
+    text: '• Na 1ª partida sai a 6-6; depois a saída gira no sentido anti-horário\n• Encaixe número com número nas pontas\n• Dobre fica atravessado\n• Sem pedra que encaixe: passa\n• Bateu (acabou as pedras): a dupla ganha a partida\n• Fechou naturalmente: ganha a menor soma\n• Não vale fechar de propósito\n• Raio de 4; 4 x 0 é lambretinha\n• 5 dobres: pode voltar a mão',
   },
   { title: 'Pronto! 🎉', text: 'Você já sabe jogar o Clube do Dominó. Agora treine CONTRA BOTS ou chame a galera no JOGAR ONLINE!' },
 ];

@@ -82,7 +82,9 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   const handHalf = Math.min(H * 0.121, (W * 0.62) / Math.max(7, myHand.length) / 1.12);
   const slotW = handHalf + 2 + W * 0.01;
   const handTop = H * 0.75;
-  const topSeats: number[] = n === 2 ? [(me + 1) % n] : Array.from({ length: n - 1 }, (_, i) => (me + 1 + i) % n);
+  // vez gira no sentido ANTI-horário na tela: depois de você joga quem está à direita (só muda a
+  // posição de cada um na tela; a ordem das jogadas no servidor é a mesma para todas as versões)
+  const topSeats: number[] = n === 2 ? [(me + 1) % n] : Array.from({ length: n - 1 }, (_, i) => (me + 1 + i) % n).reverse();
   const topX = (i: number) => (n === 2 ? 0.405 : [0.125, 0.405, 0.685][i]) * W;
   const seatCenter = (seat: number): Pt => {
     if (seat === me) return { x: W * 0.145, y: H * 0.67 + avatarSize / 2 };

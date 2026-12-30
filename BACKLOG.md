@@ -41,6 +41,8 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 
 - **Atualização obrigatória (Android):** campo `versaoMinima` em config/textos; app abaixo dele mostra "Atualize para continuar jogando" com botão para a Play. Nunca no meio de uma partida. 0 = desligado.
 
+- **Vez no sentido anti-horário** na tela (depois de você joga quem está à direita). Só muda a posição na tela; o servidor e as versões antigas continuam iguais. Curso atualizado.
+
 ## Backlog (versões futuras)
 - **Presença a cada 60 s / fora do documento da mesa** — só depois que todos estiverem na 12+ (as versões 10/11 acham que saiu quem some por 40 s).
 - **"Jogar online" com lista de mesas e escolha de assento** — testar muito bem.
