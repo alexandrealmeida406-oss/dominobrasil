@@ -572,7 +572,39 @@ export async function recordBotGame(uid: string, p: { name: string; avatar: stri
   );
 }
 
+/**
+ * Individual das Duplas (maiores vencedores/perdedores/jogos): somado direto do ranking de Duplas
+ * (kozelPairs). Assim cada vitória que aparece numa dupla aparece também para os dois jogadores
+ * (decisão do Alexandre, 30/12/2026).
+ */
+async function individualFromPairs(kind: RankKind, max: number): Promise<RankRow[]> {
+  const snap = await getDocs(collection(db, PAIRS));
+  const agg = new Map<string, RankRow & { at: number }>();
+  snap.forEach((d) => {
+    const x = d.data() as any;
+    const uids: string[] = x.uids ?? d.id.split('__');
+    uids.forEach((uid, i) => {
+      const a = agg.get(uid) ?? { id: uid, names: ['?'], avatars: [''], photos: [''], games: 0, wins: 0, losses: 0, lambretasDadas: 0, lambretasLevadas: 0, at: -1 };
+      a.games += x.games ?? 0;
+      a.wins += x.wins ?? 0;
+      a.losses += x.losses ?? 0;
+      a.lambretasDadas += x.lambretasDadas ?? 0;
+      a.lambretasLevadas += x.lambretasLevadas ?? 0;
+      const at = x.updatedAt ?? 0;
+      if (at > a.at) Object.assign(a, { at, names: [x.names?.[i] ?? '?'], avatars: [x.avatars?.[i] ?? ''], photos: [x.photos?.[i] ?? ''] });
+      agg.set(uid, a);
+    });
+  });
+  const field = kind === 'losers' ? 'losses' : kind === 'games' ? 'games' : 'wins';
+  return [...agg.values()]
+    .filter((r) => r[field] > 0)
+    .sort((a, b) => b[field] - a[field] || b.games - a.games)
+    .slice(0, max)
+    .map(({ at, ...r }) => r);
+}
+
 export async function fetchRanking(kind: RankKind, max = 30, mode: RankMode = 'online'): Promise<RankRow[]> {
+  if (mode === 'reais' && kind !== 'pairs') return individualFromPairs(kind, max);
   // a aba Duplas (dentro de Duplas reais) mostra o histórico de duplas de sempre (kozelPairs)
   const coll = mode === 'bots' ? BOT_PLAYERS : kind === 'pairs' ? PAIRS : mode === 'reais' ? REAL : PLAYERS;
   const field = kind === 'losers' ? 'losses' : kind === 'games' ? 'games' : 'wins';

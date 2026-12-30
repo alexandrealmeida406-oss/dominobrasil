@@ -203,7 +203,7 @@ export default function RankingScreen({
           {mode === "bots"
             ? "Termine uma partida contra bots (raio de 4) para entrar aqui!"
             : mode === "reais"
-              ? `Só conta 2X2 com 4 pessoas de verdade, sem bot entrar em nenhum momento. Contando desde ${REAL_RANK_SINCE}: junte 3 amigos e seja o primeiro!`
+              ? "Conta as partidas 2X2 jogando em dupla com outra pessoa. Junte 3 amigos e seja o primeiro!"
               : "Termine uma partida online (raio de 4) para entrar no ranking!"}
         </Text>
       )}
