@@ -594,11 +594,13 @@ export async function fetchRanking(kind: RankKind, max = 30, mode: RankMode = 'o
     .filter((r) => (kind === 'losers' ? r.losses > 0 : kind === 'games' ? r.games > 0 : r.wins > 0));
 }
 
-export async function sendAction(code: string, uid: string, action: Action): Promise<void> {
+export async function sendAction(code: string, uid: string, action: Action, expectMoveNo?: number): Promise<void> {
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(roomRef(code));
     const room = snap.data() as Room;
     if (!room.game) throw new Error('A partida não começou.');
+    // jogada de bot calculada numa jogada que já passou (outro jogador jogou por ele antes): ignora
+    if (expectMoveNo !== undefined && room.game.moveNo !== expectMoveNo) return;
     const seat = room.game.players.findIndex((p) => p.uid === uid);
     if (seat < 0) throw new Error('Você não está nesta partida.');
     if (action.type === 'nextRound') {
