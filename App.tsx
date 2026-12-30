@@ -54,7 +54,8 @@ import RankingScreen from './src/kozel/screens/RankingScreen';
 import AdminScreen from './src/kozel/screens/AdminScreen';
 import { loadActiveRoom, loadLoginChoice, loadProfile, LoginChoice, Profile, saveActiveRoom, saveLoginChoice, saveProfile } from './src/kozel/storage';
 import LoginScreen from './src/kozel/screens/LoginScreen';
-import { loadTexts } from './src/kozel/texts';
+import { loadTexts, useTexts } from './src/kozel/texts';
+import UpdateRequired from './src/kozel/components/UpdateRequired';
 import ExitApp from './src/kozel/components/ExitApp';
 import { initAds } from './src/kozel/ads';
 
@@ -453,8 +454,11 @@ export default function App() {
       document.addEventListener('visibilitychange', onVis);
       window.addEventListener('pagehide', gone);
     }
+    // app instalado: saiu para outro app / tela apagou → a mesa sabe na hora (antes esperava 40 s)
+    const appSub = Platform.OS !== 'web' ? AppState.addEventListener('change', (st) => (st === 'active' ? here(true) : st === 'background' && gone())) : null;
     return () => {
       clearInterval(id);
+      appSub?.remove();
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
         document.removeEventListener('visibilitychange', onVis);
         window.removeEventListener('pagehide', gone);
@@ -522,6 +526,29 @@ export default function App() {
     return () => clearTimeout(id);
   }, [toast?.at]);
 
+  // reserva de quem pilota: se o piloto saiu de repente (sem avisar), a vez do bot/ausente não
+  // pode travar a mesa. Cada jogador presente espera um pouco (escalonado) e joga por ele;
+  // o servidor só aceita uma jogada por vez (confere o número da jogada).
+  const myRealIdx = room?.game ? room.game.players.filter((pl) => !isBot(pl.uid)).findIndex((pl) => pl.uid === uid) : -1;
+  useEffect(() => {
+    const g = room?.game;
+    if (!room || !g || !uid || driverUid === uid || g.phase !== 'playing' || myRealIdx < 0 || isAway(room, uid)) return;
+    const seat = g.redealOffer?.length ? g.redealOffer[0] : g.turn;
+    const who = g.players[seat]?.uid;
+    if (!who || who === uid) return;
+    const bot = isBot(who);
+    if (!bot && !isAway(room, who)) return; // vez de alguém presente: o cronômetro de 25 s resolve
+    const moveNo = g.moveNo;
+    const id = setTimeout(() => {
+      const cur = roomLatest.current?.game;
+      if (!cur || cur.moveNo !== moveNo || cur.phase !== 'playing') return;
+      if (!bot) return void sendTimeout(room.code, moveNo).catch(() => {});
+      if (cur.redealOffer?.length) sendAction(room.code, who, botRedealChoice(cur, seat), moveNo).catch(() => {});
+      else sendAction(room.code, who, botAction(cur), moveNo).catch(() => {});
+    }, 6000 + myRealIdx * 1500);
+    return () => clearTimeout(id);
+  }, [room?.game?.moveNo, room?.game?.phase, driverUid, tick, uid]);
+
   // mesa online com bots: quem pilota a mesa joga por eles
   const lastBotMove = useRef(-1);
   useEffect(() => {
@@ -530,7 +557,7 @@ export default function App() {
     // bot com 5 dobres decide se volta a mão
     const botSeat = (g.redealOffer ?? []).find((i) => isBot(g.players[i].uid));
     if (botSeat !== undefined) {
-      const id = setTimeout(() => sendAction(room.code, g.players[botSeat].uid, botRedealChoice(g, botSeat)).catch(() => {}), 1800);
+      const id = setTimeout(() => sendAction(room.code, g.players[botSeat].uid, botRedealChoice(g, botSeat), g.moveNo).catch(() => {}), 1800);
       return () => clearTimeout(id);
     }
     if (g.redealOffer?.length) return;
@@ -538,7 +565,7 @@ export default function App() {
     if (!isBot(botUid) || lastBotMove.current === g.moveNo) return;
     const id = setTimeout(() => {
       lastBotMove.current = g.moveNo;
-      sendAction(room.code, botUid, botAction(g)).catch(() => {});
+      sendAction(room.code, botUid, botAction(g), g.moveNo).catch(() => {});
     }, 1400 + Math.random() * 1000 + (g.chain.length <= 1 ? 1600 : 0));
     return () => clearTimeout(id);
   }, [room?.game?.moveNo, room?.game?.phase, uid, driverUid]);
@@ -554,6 +581,11 @@ export default function App() {
       setBusy(false);
     }
   }
+
+  // atualização obrigatória (só no app Android): config/textos → versaoMinima. Nunca no meio de uma partida.
+  const { versaoMinima } = useTexts();
+  const emPartida = !!room?.game && room.status !== 'lobby';
+  if (Platform.OS === 'android' && versaoMinima > VERSAO && !emPartida) return <UpdateRequired minima={versaoMinima} />;
 
   // contra bots funciona mesmo sem internet / sem login
   if (otherTab)

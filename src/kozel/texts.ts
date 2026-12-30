@@ -5,6 +5,7 @@
 //   lambretinha  (texto) — faixa quando alguém perde de 4 a 0
 //   aviso        (texto) — recado na tela inicial (vazio = não mostra)
 //   versaoAtual  (número) — última versão liberada na Play; quem estiver abaixo vê "Nova versão — Atualizar"
+//   versaoMinima (número) — app Android abaixo dela fica bloqueado na tela "Atualize para continuar" (0 = desligado)
 // O app lê ao abrir; se o Firebase falhar, usa os textos abaixo.
 import { useSyncExternalStore } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -17,6 +18,7 @@ export interface Texts {
   lambretinha: string;
   aviso: string;
   versaoAtual: number;
+  versaoMinima: number;
 }
 
 export const DEFAULT_TEXTS: Texts = {
@@ -25,6 +27,7 @@ export const DEFAULT_TEXTS: Texts = {
   lambretinha: '🛵 LAMBRETINHA!!!!',
   aviso: '',
   versaoAtual: 0,
+  versaoMinima: 0,
 };
 
 let current: Texts = DEFAULT_TEXTS;
@@ -55,6 +58,7 @@ export async function loadTexts(): Promise<void> {
       lambretinha: typeof d.lambretinha === 'string' && d.lambretinha.trim() ? d.lambretinha.trim() : DEFAULT_TEXTS.lambretinha,
       aviso: typeof d.aviso === 'string' ? d.aviso.trim() : '',
       versaoAtual: typeof (d as any).versaoAtual === 'number' ? (d as any).versaoAtual : 0,
+      versaoMinima: typeof (d as any).versaoMinima === 'number' ? (d as any).versaoMinima : 0,
     };
     listeners.forEach((l) => l());
   } catch {

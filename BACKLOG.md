@@ -37,6 +37,10 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 
 - **Balões de emoji/frase por cima das pedras** (camada própria acima da mesa e da mão).
 
+- **Mesa não trava quando alguém sai rapidinho:** no app (Android) sair para outro app avisa a mesa na hora (antes levava 40 s); e se quem "pilota" os bots sumir sem avisar, outro jogador presente joga pelo bot/ausente depois de ~6 s (o servidor aceita só uma jogada por vez).
+
+- **Atualização obrigatória (Android):** campo `versaoMinima` em config/textos; app abaixo dele mostra "Atualize para continuar jogando" com botão para a Play. Nunca no meio de uma partida. 0 = desligado.
+
 ## Backlog (versões futuras)
 - **Presença a cada 60 s / fora do documento da mesa** — só depois que todos estiverem na 12+ (as versões 10/11 acham que saiu quem some por 40 s).
 - **"Jogar online" com lista de mesas e escolha de assento** — testar muito bem.
