@@ -794,7 +794,12 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
             <Pressable style={[styles.bigBtn, { marginBottom: 10 }]} onPress={() => setPanel(null)}>
               <Text style={styles.bigBtnTxt}>CONTINUAR</Text>
             </Pressable>
-            <Pressable style={[styles.bigBtn, { backgroundColor: '#a33', borderBottomColor: '#722' }]} onPress={onExit}>
+            <Pressable style={[styles.bigBtn, { backgroundColor: '#a33', borderBottomColor: '#722' }]}
+              onPress={() => {
+                setPanel(null); // fecha o menu antes: a confirmação de sair aparece por baixo dele
+                onExit();
+              }}
+            >
               <Text style={styles.bigBtnTxt}>SAIR DA PARTIDA</Text>
             </Pressable>
           </View>
