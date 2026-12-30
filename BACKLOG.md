@@ -32,6 +32,9 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 - Na mesa: um botão 🔊 (no lugar do antigo 🔒, que saiu) que abre 🎵 Música e 🔔 Sons (inclui o Olê!), cada um liga/desliga com um toque; fecha sozinho em 5 s. Vira 🔇 se tudo estiver desligado. Também no menu ⚙️. Salvo no celular. Padrão: tudo ligado.
 - **Pedra de saída voando**: espera a distribuição terminar e voa da mão de quem saiu até o centro.
 
+- **Login Google no computador:** se o navegador bloquear a janelinha do Google, entra pela página inteira (vai ao Google e volta), sem pedir para liberar pop-up.
+- **"Fechar app" some no computador** (no site, só aparece no celular Android).
+
 ## Backlog (versões futuras)
 - **Presença a cada 60 s / fora do documento da mesa** — só depois que todos estiverem na 12+ (as versões 10/11 acham que saiu quem some por 40 s).
 - **"Jogar online" com lista de mesas e escolha de assento** — testar muito bem.

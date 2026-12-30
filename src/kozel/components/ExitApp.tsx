@@ -11,7 +11,9 @@ export default function ExitApp() {
     Platform.OS === 'web' &&
     typeof navigator !== 'undefined' &&
     (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && (navigator as any).maxTouchPoints > 1));
-  if (Platform.OS === 'ios' || appleWeb) return null;
+  // no computador também não faz sentido (fecha-se a aba normalmente): no site, só aparece no celular Android
+  const desktopWeb = Platform.OS === 'web' && typeof navigator !== 'undefined' && !/Android/i.test(navigator.userAgent);
+  if (Platform.OS === 'ios' || appleWeb || desktopWeb) return null;
   const close = () => {
     if (Platform.OS === 'android') {
       BackHandler.exitApp();
