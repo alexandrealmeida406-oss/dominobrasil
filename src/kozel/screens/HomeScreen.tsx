@@ -11,7 +11,7 @@ import { pickProfilePhoto } from '../photo';
 import { Profile } from '../storage';
 import { googleLoginAvailable } from '../firebase';
 import { useTexts } from '../texts';
-import { CANAL, VERSAO } from '../version';
+import { abrirAtualizacao, CANAL, VERSAO } from '../version';
 
 interface Props {
   busy: boolean;
@@ -41,13 +41,6 @@ const MODES = [
 ];
 
 /** Abre onde atualizar: Play Store (app da Play) ou a página do APK (app baixado do site). */
-function abrirAtualizacao() {
-  const play = 'market://details?id=br.com.clubedomino.app';
-  const playWeb = 'https://play.google.com/store/apps/details?id=br.com.clubedomino.app';
-  if (CANAL === 'apk') return Linking.openURL('https://clubedodomino.com.br/android').catch(() => {});
-  Linking.openURL(play).catch(() => Linking.openURL(playWeb).catch(() => {}));
-}
-
 export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onGoogleSafari, onSignOut, onDeleteAccount }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);

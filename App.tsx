@@ -54,7 +54,8 @@ import RankingScreen from './src/kozel/screens/RankingScreen';
 import AdminScreen from './src/kozel/screens/AdminScreen';
 import { loadActiveRoom, loadLoginChoice, loadProfile, LoginChoice, Profile, saveActiveRoom, saveLoginChoice, saveProfile } from './src/kozel/storage';
 import LoginScreen from './src/kozel/screens/LoginScreen';
-import { loadTexts } from './src/kozel/texts';
+import { loadTexts, useTexts } from './src/kozel/texts';
+import UpdateRequired from './src/kozel/components/UpdateRequired';
 import ExitApp from './src/kozel/components/ExitApp';
 import { initAds } from './src/kozel/ads';
 
@@ -580,6 +581,11 @@ export default function App() {
       setBusy(false);
     }
   }
+
+  // atualização obrigatória (só no app Android): config/textos → versaoMinima. Nunca no meio de uma partida.
+  const { versaoMinima } = useTexts();
+  const emPartida = !!room?.game && room.status !== 'lobby';
+  if (Platform.OS === 'android' && versaoMinima > VERSAO && !emPartida) return <UpdateRequired minima={versaoMinima} />;
 
   // contra bots funciona mesmo sem internet / sem login
   if (otherTab)
