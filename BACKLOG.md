@@ -44,6 +44,10 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 - **Vez no sentido anti-horário** na tela (depois de você joga quem está à direita). Só muda a posição na tela; o servidor e as versões antigas continuam iguais. Curso atualizado.
 
 ## Backlog (versões futuras)
+- **Notificação push (depois de liberar em produção):** mensagem na tela do celular chamando para jogar ("Bora uma partidinha de dominó raiz?").
+  Android: Firebase Cloud Messaging + expo-notifications (pede permissão de notificação). iPhone: web push só com o app na tela inicial (iOS 16.4+).
+  Envio manual pelo console do Firebase (campanhas, grátis, sem servidor); automático (ex.: "sua dupla está online") precisa do plano Blaze.
+  Cuidado com frequência: no máximo 1–2 por semana para não irritar.
 - **Presença a cada 60 s / fora do documento da mesa** — só depois que todos estiverem na 12+ (as versões 10/11 acham que saiu quem some por 40 s).
 - **"Jogar online" com lista de mesas e escolha de assento** — testar muito bem.
 - **JavaScript inicial (~500 KB comprimido)** — medido: Firestore 434 KB, React Native Web 234 KB, React DOM 203 KB,
