@@ -35,6 +35,8 @@ Nada disto está no ar. Cada item entra só depois de testado e com o OK do Alex
 - **Login Google no computador:** se o navegador bloquear a janelinha do Google, entra pela página inteira (vai ao Google e volta), sem pedir para liberar pop-up.
 - **"Fechar app" some no computador** (no site, só aparece no celular Android).
 
+- **Balões de emoji/frase por cima das pedras** (camada própria acima da mesa e da mão).
+
 ## Backlog (versões futuras)
 - **Presença a cada 60 s / fora do documento da mesa** — só depois que todos estiverem na 12+ (as versões 10/11 acham que saiu quem some por 40 s).
 - **"Jogar online" com lista de mesas e escolha de assento** — testar muito bem.
