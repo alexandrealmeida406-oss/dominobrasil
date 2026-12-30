@@ -207,13 +207,16 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           )}
         </View>
       </View>
+      {/* recado do Firebase: no espaço livre à direita do cartão, dentro da mesa (não passa da barra de baixo) */}
+      {!!aviso && (
+        <View pointerEvents="none" style={[styles.aviso, { top: H * 0.2, right: W * 0.025, width: W * 0.3, maxHeight: H * 0.5 }]}>
+          <Text style={styles.avisoTxt} numberOfLines={6}>
+            📣 {aviso}
+          </Text>
+        </View>
+      )}
       {/* avisos acima da barra de baixo (antes ficavam escondidos atrás dela) */}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: H * 0.275, alignItems: 'center', zIndex: 5 }} pointerEvents="none">
-        {!!aviso && (
-          <View style={[styles.aviso, { top: H * 0.19, maxWidth: W * 0.33 }]}>
-            <Text style={styles.avisoTxt}>📣 {aviso}</Text>
-          </View>
-        )}
         {error && <Text style={styles.error}>{error}</Text>}
       </View>
 
@@ -390,8 +393,8 @@ const styles = StyleSheet.create({
   clubBigTxt: { color: '#fff', fontWeight: '800', fontSize: 13, lineHeight: 15 },
   clubBtn: { backgroundColor: '#0b3a4a', borderBottomColor: '#a8801c', marginRight: 8 },
   rankBtn: { backgroundColor: '#f2b51c', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 4, borderBottomColor: '#b07d0a' },
-  aviso: { position: 'absolute', left: 14, backgroundColor: 'rgba(20,16,36,0.85)', borderRadius: 12, borderWidth: 2, borderColor: '#ffd84a', paddingHorizontal: 12, paddingVertical: 8, zIndex: 6 },
-  avisoTxt: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  aviso: { position: 'absolute', backgroundColor: 'rgba(20,16,36,0.85)', borderRadius: 12, borderWidth: 2, borderColor: '#ffd84a', paddingHorizontal: 12, paddingVertical: 8, zIndex: 6 },
+  avisoTxt: { color: '#fff', fontWeight: '800', fontSize: 13, lineHeight: 18 },
   adminBtn: { backgroundColor: '#0f4a5c', marginRight: 8 },
   iosTip: { position: 'absolute', backgroundColor: 'rgba(20,16,36,0.94)', borderRadius: 12, borderWidth: 2, borderColor: '#2f8fe6', padding: 10, zIndex: 20 },
   iosTipTitle: { color: '#fff', fontWeight: '900', fontSize: 14, marginBottom: 3 },
