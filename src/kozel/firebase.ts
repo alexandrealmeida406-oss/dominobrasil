@@ -415,7 +415,8 @@ export async function signInWithGoogle(onWaiting?: (msg: string) => void, opts?:
       if (cred) return switchToExistingGoogle(cred);
     }
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') throw new Error('Login cancelado.');
-    if (code === 'auth/popup-blocked') throw new Error('O navegador bloqueou a janela do Google. Libere pop-ups e tente de novo.');
+    // navegador bloqueou a janelinha do Google: entra pelo caminho da página inteira (vai ao Google e volta)
+    if (code === 'auth/popup-blocked') return signInViaRedirect();
     throw new Error('Não consegui entrar com o Google (' + (e?.message ?? code) + ')');
   }
 }

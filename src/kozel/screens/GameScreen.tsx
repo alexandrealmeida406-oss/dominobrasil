@@ -487,15 +487,23 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
             <View style={{ position: 'absolute', left: avatarSize * 0.78, top: avatarSize * 0.62 }}>
               <TileCount count={handOf(g, seat).length} size={avatarSize * 0.42} />
             </View>
-            <View style={{ position: 'absolute', left: avatarSize * 0.6, top: avatarSize * 1.12, zIndex: 20 }}>{bubbleFor(seat)}</View>
           </View>
         );
       })}
 
+      {/* balões de emoji/frase numa camada própria, acima das pedras da mesa e da mão */}
+      {topSeats.map((seat, i) => (
+        <View key={'b' + seat} pointerEvents="none" style={{ position: 'absolute', left: topX(i) - avatarSize / 2 + avatarSize * 0.6, top: H * 0.035 + avatarSize * 1.12, zIndex: 62 }}>
+          {bubbleFor(seat)}
+        </View>
+      ))}
+      <View pointerEvents="none" style={{ position: 'absolute', left: W * 0.145 - avatarSize / 2 + avatarSize * 0.7, top: H * 0.67 - avatarSize * 0.55, zIndex: 62 }}>
+        {bubbleFor(me)}
+      </View>
+
       {/* você */}
       <View style={{ position: 'absolute', left: W * 0.145 - avatarSize / 2, top: H * 0.67, zIndex: 10 }}>
         <Avatar name={g.players[me].name} avatar={g.players[me].avatar} photo={g.players[me].photo} size={avatarSize} progress={myTurn && !course ? remaining / TURN_SECONDS : myTurn ? 1 : null} seconds={myTurn && !course ? Math.ceil(remaining) : null} />
-        <View style={{ position: 'absolute', left: avatarSize * 0.7, top: -avatarSize * 0.55, zIndex: 20 }}>{bubbleFor(me)}</View>
       </View>
       <View style={{ position: 'absolute', left: W * 0.087, top: H * 0.835, zIndex: 10 }}>
         <Plate team={teamOf(me)} name="Você" score={scoreOf(me)} target={g.settings.target} width={W * 0.115} me />
