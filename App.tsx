@@ -45,6 +45,13 @@ import {
   leaveOnline,
   pingOnline,
   OnlineStatus,
+  OnlinePerson,
+  Invite,
+  INVITE_MS,
+  sendInvite,
+  clearInvite,
+  watchInvite,
+  createInviteRoom,
 } from './src/kozel/online';
 import HomeScreen from './src/kozel/screens/HomeScreen';
 import LobbyScreen from './src/kozel/screens/LobbyScreen';
@@ -478,6 +485,18 @@ export default function App() {
     return () => clearInterval(id);
   }, [playing]);
 
+  // convite direto (alguém tocou CHAMAR na lista de online): aparece quando estou livre
+  const [invite2, setInvite2] = useState<Invite | null>(null);
+  useEffect(() => {
+    if (!uid) return;
+    return watchInvite(uid, (inv) => setInvite2(inv && Date.now() - inv.at < INVITE_MS ? inv : null));
+  }, [uid]);
+  const callOnline = async (room: string, mode: string, person: OnlinePerson, p = { name, avatar }) => {
+    if (!uid) throw new Error('Sem conexão com o servidor.');
+    await sendInvite(person.uid, { from: uid, fromName: (p.name || 'Jogador').slice(0, 14), fromAvatar: p.avatar || '', room, mode, at: Date.now() });
+  };
+  const modeLabel = (o: { capacity: number; teams: boolean }) => (o.capacity === 2 ? '2' : o.teams ? '2X2' : '4');
+
   // "estou online" para a lista da tela inicial: a cada minuto com o app aberto, e na hora em que
   // muda o que a pessoa está fazendo (tela inicial / esperando mesa / jogando / contra bots)
   const onlineStatus: OnlineStatus = local || course ? 'bots' : room && code ? (room.status === 'lobby' || !room.game ? 'lobby' : 'playing') : 'home';
@@ -796,6 +815,13 @@ export default function App() {
           }
           onDeleteAccount={() => setConfirmDelete(true)}
           myUid={uid}
+          onInviteOnline={async (p, opt, person) => {
+            if (!uid) throw new Error('Sem conexão com o servidor.');
+            remember(p);
+            const c = await createInviteRoom({ uid, ...p }, opt);
+            await callOnline(c, modeLabel(opt), person, p);
+            setCode(c);
+          }}
           onCourse={(p) => setCourse({ name: p.name.trim() || 'Você', avatar: p.avatar, photo: p.photo })}
           onBots={(p, opt) => {
             remember(p);
@@ -825,6 +851,8 @@ export default function App() {
           onLeave={exit}
           onFillBots={(level) => run(() => fillWithBots(room.code, uid, level))}
           onInvite={() => markInvited(room.code).catch(() => {})}
+          myUid={uid}
+          onCallOnline={(person) => callOnline(room.code, modeLabel(room), person)}
           onExpired={() => {
             closeExpiredRoom(room.code).catch(() => {});
             saveActiveRoom(null);
@@ -876,6 +904,38 @@ export default function App() {
                 }}
               >
                 <Text style={rs.btnTxt}>EXCLUIR</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
+      {invite2 && !code && !local && !course && Date.now() - invite2.at < INVITE_MS && (
+        <View style={rs.bg}>
+          <View style={rs.box}>
+            <Text style={rs.title}>🎲 {invite2.fromName} te chamou para jogar!</Text>
+            <Text style={rs.txt}>Partida {invite2.mode} online. Bora?</Text>
+            <View style={{ flexDirection: 'row', marginTop: 14 }}>
+              <Pressable
+                style={[rs.btn, { backgroundColor: '#6a6478', borderBottomColor: '#4a4458' }]}
+                onPress={() => {
+                  clearInvite(uid!).catch(() => {});
+                  setInvite2(null);
+                }}
+              >
+                <Text style={rs.btnTxt}>AGORA NÃO</Text>
+              </Pressable>
+              <Pressable
+                style={[rs.btn, { backgroundColor: '#4dbb2a', borderBottomColor: '#2d7d14' }]}
+                onPress={() => {
+                  const inv = invite2;
+                  setInvite2(null);
+                  clearInvite(uid!).catch(() => {});
+                  run(async () => {
+                    setCode(await joinRoom(inv.room, { uid: uid!, name: name || 'Jogador', avatar, photo }));
+                  });
+                }}
+              >
+                <Text style={rs.btnTxt}>ENTRAR</Text>
               </Pressable>
             </View>
           </View>

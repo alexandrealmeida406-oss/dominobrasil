@@ -1011,3 +1011,40 @@ export async function listOnline(): Promise<OnlinePerson[]> {
   const q = query(collection(db, ONLINE), where('at', '>', Date.now() - ONLINE_MS), orderBy('at', 'desc'), limit(60));
   return (await getDocs(q)).docs.map((d) => d.data() as OnlinePerson);
 }
+
+
+// ---------- Convite direto pela lista de online ----------
+// kozelInvites/{quemFoiChamado}: um convite por pessoa (o mais novo vale). Cada celular ouve só o seu.
+export interface Invite {
+  from: string;
+  fromName: string;
+  fromAvatar: string;
+  room: string;
+  mode: string; // "2", "2X2" ou "4" (só para mostrar no convite)
+  at: number;
+}
+const INVITES = 'kozelInvites';
+export const INVITE_MS = 3 * 60_000; // convite vale 3 min
+
+export async function sendInvite(to: string, inv: Invite): Promise<void> {
+  await setDoc(doc(db, INVITES, to), inv);
+}
+
+export async function clearInvite(uid: string): Promise<void> {
+  await deleteDoc(doc(db, INVITES, uid));
+}
+
+export function watchInvite(uid: string, cb: (inv: Invite | null) => void): () => void {
+  return onSnapshot(
+    doc(db, INVITES, uid),
+    (snap) => cb(snap.exists() ? (snap.data() as Invite) : null),
+    () => cb(null),
+  );
+}
+
+/** Mesa só de convidados (não aparece na busca do "Jogar online"). */
+export async function createInviteRoom(me: Player, opt: RoomOptions): Promise<string> {
+  const code = await createRoom(me, opt, false);
+  await markInvited(code).catch(() => {});
+  return code;
+}

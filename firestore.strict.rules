@@ -14,6 +14,21 @@ service cloud.firestore {
                    && request.resource.data.at is int;
     }
 
+    // Convite direto (lista de online): quem chama grava no documento de quem foi chamado;
+    // só o chamado lê; o chamado ou quem chamou apaga.
+    match /kozelInvites/{to} {
+      allow read: if request.auth != null && request.auth.uid == to;
+      allow create, update: if request.auth != null && request.auth.uid != to
+                            && request.resource.data.keys().hasOnly(['from', 'fromName', 'fromAvatar', 'room', 'mode', 'at'])
+                            && request.resource.data.from == request.auth.uid
+                            && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 14
+                            && request.resource.data.fromAvatar is string && request.resource.data.fromAvatar.size() <= 8
+                            && request.resource.data.room is string && request.resource.data.room.size() == 5
+                            && request.resource.data.mode is string && request.resource.data.mode.size() <= 4
+                            && request.resource.data.at is int;
+      allow delete: if request.auth != null && (request.auth.uid == to || request.auth.uid == resource.data.from);
+    }
+
     // Salas do Kozel: qualquer usuário logado (inclusive anônimo) lê e joga.
     match /kozelRooms/{code} {
       allow read: if request.auth != null;

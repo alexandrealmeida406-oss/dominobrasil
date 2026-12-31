@@ -5,7 +5,7 @@ import { ActivityIndicator, Image, Linking, Modal, Platform, Pressable, StyleShe
 const LOGO = require('../../../assets/logo.png');
 import { isRotated } from '../webScale';
 import FaceAvatar, { AVATARS } from '../components/avatars';
-import { RoomOptions } from '../online';
+import { OnlinePerson, RoomOptions } from '../online';
 import { RaioCross } from '../components/Raio';
 import { pickProfilePhoto } from '../photo';
 import { Profile } from '../storage';
@@ -35,6 +35,7 @@ interface Props {
   onSignOut: () => void;
   onDeleteAccount?: () => void;
   myUid?: string | null; // para a lista de quem está online
+  onInviteOnline?: (p: Profile, opt: RoomOptions, person: OnlinePerson) => Promise<void>; // CHAMAR na lista
 }
 
 const MODES = [
@@ -44,7 +45,7 @@ const MODES = [
 ];
 
 /** Abre onde atualizar: Play Store (app da Play) ou a página do APK (app baixado do site). */
-export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onGoogleSafari, onSignOut, onDeleteAccount, myUid = null }: Props) {
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onGoogleSafari, onSignOut, onDeleteAccount, myUid = null, onInviteOnline }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
@@ -131,7 +132,18 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, marginHorizontal: 6 }}>
           {/* quem está online agora; sem apelido, o ENTRAR da lista só preenche o código da mesa */}
-          <OnlineNow myUid={myUid} compact={narrow} onJoin={(c) => (okName ? onJoin(profile(), c) : setCode(c))} />
+          <OnlineNow
+            myUid={myUid}
+            compact={narrow}
+            onJoin={(c) => (okName ? onJoin(profile(), c) : setCode(c))}
+            onInvite={
+              onInviteOnline &&
+              (async (person) => {
+                if (!okName) throw new Error('Digite seu apelido antes de chamar alguém.');
+                await onInviteOnline(profile(), opt, person);
+              })
+            }
+          />
           {onAdmin && (
             <Pressable onPress={onAdmin} hitSlop={10} style={[styles.rankBtn, styles.adminBtn, narrow && { paddingHorizontal: 12, paddingVertical: 8 }]}>
               <Text style={[styles.rankTxt, { color: '#fff' }, narrow && { fontSize: 13 }]}>{narrow ? '📊' : '📊 PAINEL'}</Text>

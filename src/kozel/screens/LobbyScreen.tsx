@@ -4,7 +4,8 @@ import React from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Avatar } from '../components/Seat';
 import Tile from '../components/Tile';
-import { isReserved, RESERVED_MS, Room } from '../online';
+import { isReserved, OnlinePerson, RESERVED_MS, Room } from '../online';
+import OnlineNow from '../components/OnlineNow';
 import BotLevelPicker from '../components/BotLevelPicker';
 import { BotLevel } from '../engine';
 
@@ -16,6 +17,8 @@ interface Props {
   onFillBots: (level: BotLevel) => void;
   onInvite?: () => void; // mandou o convite: vira mesa de amigos
   onExpired?: () => void; // (sem uso: mesa com alguém dentro espera sem prazo)
+  myUid?: string | null;
+  onCallOnline?: (p: OnlinePerson) => Promise<void>; // chamar quem está online para esta mesa
 }
 
 const SITE = 'https://clubedodomino.com.br';
@@ -32,7 +35,7 @@ async function inviteWhatsApp(code: string) {
   }
 }
 
-export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onInvite, onExpired }: Props) {
+export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onInvite, onExpired, myUid = null, onCallOnline }: Props) {
 
   const { width: W, height: H } = useWindowDimensions();
   const [levelPick, setLevelPick] = React.useState(false);
@@ -87,6 +90,9 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onI
           <Pressable onPress={() => { onInvite?.(); inviteWhatsApp(room.code); }} style={styles.wa}>
             <Text style={styles.waTxt}>📲 CONVIDAR NO WHATSAPP</Text>
           </Pressable>
+        )}
+        {room.playerUids.includes(uid) && room.players.length < cap && onCallOnline && (
+          <OnlineNow myUid={myUid} compact={false} asButton onInvite={onCallOnline} />
         )}
       </View>
 
