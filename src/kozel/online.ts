@@ -628,7 +628,26 @@ export async function fetchRanking(kind: RankKind, max = 30, mode: RankMode = 'o
     .filter((r) => (kind === 'losers' ? r.losses > 0 : kind === 'games' ? r.games > 0 : r.wins > 0));
 }
 
+// jogadas automáticas (bot, tempo esgotado, ausente) já a caminho: não manda outra igual por cima —
+// várias transações na mesma mesa ao mesmo tempo brigam entre si e tudo demora (a mesa parece travada)
+const inflight = new Map<string, number>();
+async function once(key: string, fn: () => Promise<void>): Promise<void> {
+  const t = inflight.get(key);
+  if (t && Date.now() - t < 8000) return;
+  inflight.set(key, Date.now());
+  try {
+    await fn();
+  } finally {
+    inflight.delete(key);
+  }
+}
+
 export async function sendAction(code: string, uid: string, action: Action, expectMoveNo?: number): Promise<void> {
+  if (expectMoveNo !== undefined) return once(`${code}:${expectMoveNo}`, () => doSendAction(code, uid, action, expectMoveNo));
+  return doSendAction(code, uid, action);
+}
+
+async function doSendAction(code: string, uid: string, action: Action, expectMoveNo?: number): Promise<void> {
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(roomRef(code));
     const room = snap.data() as Room;
@@ -651,6 +670,10 @@ export async function sendAction(code: string, uid: string, action: Action, expe
  * ainda for a mesma (moveNo) e o cronômetro tiver passado. Joga pelo ausente.
  */
 export async function sendTimeout(code: string, moveNo: number): Promise<void> {
+  return once(`${code}:${moveNo}`, () => doSendTimeout(code, moveNo));
+}
+
+async function doSendTimeout(code: string, moveNo: number): Promise<void> {
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(roomRef(code));
     const room = snap.data() as Room;

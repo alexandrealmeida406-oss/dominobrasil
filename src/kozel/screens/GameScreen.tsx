@@ -183,9 +183,17 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   useEffect(() => () => somTimers.current.forEach(clearTimeout), []); // saiu da partida: nada de som atrasado
 
   // ---------- jogadas ----------
+  // jogada presa (internet lenta / app voltando do fundo): solta a mão em 7 s para tentar de novo,
+  // em vez de ficar recusando todas as pedras
   async function act(a: Action) {
     if (busy) return false;
     setBusy(true);
+    let slow = false;
+    const timer = setTimeout(() => {
+      slow = true;
+      setBusy(false);
+      setHint({ text: 'Internet lenta… tente jogar de novo', at: Date.now() });
+    }, 7000);
     try {
       await onAction(a);
       setSelected(null);
@@ -193,7 +201,8 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
     } catch {
       return false;
     } finally {
-      setBusy(false);
+      clearTimeout(timer);
+      if (!slow) setBusy(false);
     }
   }
 
