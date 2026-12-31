@@ -1,9 +1,9 @@
 // "🟢 N online" na tela inicial: toca e abre a lista de quem está com o app aberto agora,
 // o que cada um está fazendo e, se alguém espera gente numa mesa aberta, um botão para entrar.
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import FaceAvatar from './avatars';
-import { countOnline, listOnline, OnlinePerson } from '../online';
+import { listOnline, OnlinePerson } from '../online';
 
 const STATUS: Record<string, string> = {
   home: 'na tela inicial',
@@ -26,7 +26,6 @@ export default function OnlineNow({
   asButton?: boolean; // na sala de espera: botão "Chamar quem está online" em vez do selo
 }) {
   const { width: W, height: H } = useWindowDimensions();
-  const [count, setCount] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<OnlinePerson[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -45,23 +44,6 @@ export default function OnlineNow({
     }
   }
 
-  // o número se atualiza sozinho a cada 90 s (só com a tela visível)
-  useEffect(() => {
-    if (!myUid || asButton) return;
-    const load = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      countOnline()
-        .then(setCount)
-        .catch(() => {});
-    };
-    const first = setTimeout(load, 1500); // dá tempo do meu "estou aqui" chegar
-    const id = setInterval(load, 90_000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [myUid]);
-
   async function refresh() {
     setErr(null);
     setList(null);
@@ -71,7 +53,6 @@ export default function OnlineNow({
       const rank = (p: OnlinePerson) => (p.uid === myUid ? 0 : p.room ? 1 : 2);
       l.sort((a, b) => rank(a) - rank(b));
       setList(l);
-      setCount(l.length);
     } catch (e: any) {
       setErr('Não consegui carregar a lista. Tente de novo.');
     }
@@ -100,10 +81,7 @@ export default function OnlineNow({
           style={[styles.badge, compact && { paddingHorizontal: 9, paddingVertical: 7 }]}
         >
           <View style={styles.dot} />
-          <Text style={[styles.badgeTxt, compact && { fontSize: 13 }]}>
-            {count === null ? '…' : count}
-            {compact ? '' : ' online'}
-          </Text>
+          <Text style={[styles.badgeTxt, compact && { fontSize: 13 }]}>Online</Text>
         </Pressable>
       )}
 
