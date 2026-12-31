@@ -545,19 +545,25 @@ export default function App() {
       if (!bot) return void sendTimeout(room.code, moveNo).catch(() => {});
       if (cur.redealOffer?.length) sendAction(room.code, who, botRedealChoice(cur, seat), moveNo).catch(() => {});
       else sendAction(room.code, who, botAction(cur), moveNo).catch(() => {});
-    }, 6000 + myRealIdx * 1500);
+    }, (bot ? 3200 : 6000) + myRealIdx * 1200); // bot: assume rápido se o piloto sumir (antes 6 s por jogada)
     return () => clearTimeout(id);
   }, [room?.game?.moveNo, room?.game?.phase, driverUid, tick, uid]);
 
   // mesa online com bots: quem pilota a mesa joga por eles
   const lastBotMove = useRef(-1);
+  // jogada do bot que falhou (rede/conflito com outro celular): tenta de novo em vez de esperar o cronômetro
+  const [botRetry, setBotRetry] = useState(0);
+  const retryBot = (moveNo: number) => () => {
+    if (lastBotMove.current === moveNo) lastBotMove.current = -1;
+    setTimeout(() => setBotRetry((n) => n + 1), 1200);
+  };
   useEffect(() => {
     const g = room?.game;
     if (!room || !g || !uid || driverUid !== uid || g.phase !== 'playing') return;
     // bot com 5 dobres decide se volta a mão
     const botSeat = (g.redealOffer ?? []).find((i) => isBot(g.players[i].uid));
     if (botSeat !== undefined) {
-      const id = setTimeout(() => sendAction(room.code, g.players[botSeat].uid, botRedealChoice(g, botSeat), g.moveNo).catch(() => {}), 1800);
+      const id = setTimeout(() => sendAction(room.code, g.players[botSeat].uid, botRedealChoice(g, botSeat), g.moveNo).catch(retryBot(-2)), 1800);
       return () => clearTimeout(id);
     }
     if (g.redealOffer?.length) return;
@@ -565,10 +571,10 @@ export default function App() {
     if (!isBot(botUid) || lastBotMove.current === g.moveNo) return;
     const id = setTimeout(() => {
       lastBotMove.current = g.moveNo;
-      sendAction(room.code, botUid, botAction(g), g.moveNo).catch(() => {});
+      sendAction(room.code, botUid, botAction(g), g.moveNo).catch(retryBot(g.moveNo));
     }, 1400 + Math.random() * 1000 + (g.chain.length <= 1 ? 1600 : 0));
     return () => clearTimeout(id);
-  }, [room?.game?.moveNo, room?.game?.phase, uid, driverUid]);
+  }, [room?.game?.moveNo, room?.game?.phase, uid, driverUid, botRetry]);
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);

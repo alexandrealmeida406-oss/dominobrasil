@@ -33,7 +33,15 @@ export interface Player {
 export interface Settings {
   target: number; // partidas vencidas para ganhar o jogo (padrão 4)
   teams: boolean; // 2x2 (só com 4 jogadores): cadeiras 0+2 contra 1+3
+  botLevel?: BotLevel; // força dos bots (padrão: fácil = o bot de sempre)
 }
+
+export type BotLevel = 'facil' | 'medio' | 'dificil';
+export const BOT_LEVELS: { key: BotLevel; label: string }[] = [
+  { key: 'facil', label: 'Fácil' },
+  { key: 'medio', label: 'Médio' },
+  { key: 'dificil', label: 'Difícil' },
+];
 
 export interface Placed {
   a: number; // ponta esquerda desta pedra na corrente
@@ -77,6 +85,9 @@ export interface GameState {
   dealNo: number; // conta cada distribuição (inclusive quando alguém volta a mão)
   redealOffer: number[]; // cadeiras com 5+ dobres que ainda vão decidir se voltam a mão
   redealNotice: { seat: number; doubles: number; dealNo: number } | null; // aviso para a mesa
+  // números que cada cadeira mostrou não ter (passou ou comprou com eles na ponta) — o que
+  // qualquer um na mesa vê; o bot difícil usa isso para travar o adversário e ajudar o parceiro
+  voids?: Record<string, number[]>;
 }
 
 export type Action =
@@ -199,7 +210,7 @@ export function createGame(players: Player[], settings: Partial<Settings> = {}, 
   const base: GameState = {
     phase: 'playing',
     players: players.map((p) => ({ uid: p.uid, name: p.name, avatar: p.avatar ?? '', photo: p.photo ?? '' })),
-    settings: { target: settings.target ?? 4, teams },
+    settings: { target: settings.target ?? 4, teams, ...(settings.botLevel ? { botLevel: settings.botLevel } : {}) },
     hands: {},
     boneyard: [],
     chain: [],
@@ -261,6 +272,7 @@ function deal(s: GameState, starter: number | null, rng: () => number, sameRound
     dealNo: s.dealNo + 1,
     redealOffer: [],
     redealNotice: sameRound ? s.redealNotice : null,
+    voids: {},
   };
   // quem tirou 5+ dobres pode pedir para voltar a mão: a partida espera a decisão
   const offer = s.players.map((_, i) => i).filter((i) => doublesIn(hands[String(i)]) >= REDEAL_DOUBLES);
@@ -308,6 +320,7 @@ export function applyAction(s: GameState, seat: number, action: Action, rng: () 
     const [top, ...rest] = s.boneyard;
     return checkBlocked({
       ...s,
+      voids: addVoids(s, seat),
       boneyard: rest,
       hands: { ...s.hands, [String(seat)]: [...hand, top].sort((x, y) => x - y) },
       lastAction: { seat, type: 'draw', tile: top, side: null },
@@ -320,6 +333,7 @@ export function applyAction(s: GameState, seat: number, action: Action, rng: () 
     if (s.boneyard.length > 0) throw new Error('Compre do monte antes de passar.');
     return {
       ...s,
+      voids: addVoids(s, seat),
       turn: (seat + 1) % n,
       lastAction: { seat, type: 'pass', tile: null, side: null },
       moveNo: s.moveNo + 1,
@@ -331,8 +345,14 @@ export function applyAction(s: GameState, seat: number, action: Action, rng: () 
   if (!fitSides(s, tile).includes(side)) throw new Error('Essa pedra não encaixa aí.');
   if (!playableSides(s, tile).includes(side)) throw new Error('Não vale fechar! Tem que abrir o jogo.');
 
+  // jogou um número que "não tinha": tinha comprado depois — tira da lista
+  const mine = (s.voids ?? {})[String(seat)];
+  const voids = mine?.some((x) => x === lo(tile) || x === hi(tile))
+    ? { ...s.voids, [String(seat)]: mine.filter((x) => x !== lo(tile) && x !== hi(tile)) }
+    : s.voids ?? {};
   const next: GameState = {
     ...place(s, seat, tile, side),
+    voids,
     turn: (seat + 1) % n,
     lastAction: { seat, type: 'play', tile, side },
     moveNo: s.moveNo + 1,
@@ -341,6 +361,18 @@ export function applyAction(s: GameState, seat: number, action: Action, rng: () 
 
   if (handOf(next, seat).length === 0) return endRound(next, 'domino', seat);
   return checkBlocked(next);
+}
+
+/** Quem passou ou comprou mostrou que não tem nenhum dos dois números das pontas. */
+function addVoids(s: GameState, seat: number): Record<string, number[]> {
+  const e = ends(s);
+  const v = { ...(s.voids ?? {}) };
+  if (!e) return v;
+  const cur = new Set(v[String(seat)] ?? []);
+  cur.add(e[0]);
+  cur.add(e[1]);
+  v[String(seat)] = [...cur].sort((x, y) => x - y);
+  return v;
 }
 
 /** Trancado: monte vazio e ninguém tem pedra que encaixe. */
@@ -427,30 +459,146 @@ export const isBot = (uid: string) => uid.startsWith('bot_');
 /** Bot com 5+ dobres: quase sempre volta a mão (dobre é difícil de encaixar). */
 export function botRedealChoice(s: GameState, seat: number, rng: () => number = Math.random): Action {
   const d = doublesIn(handOf(s, seat));
-  return rng() < (d >= 6 ? 0.95 : 0.8) ? { type: 'redeal' } : { type: 'keep' };
+  const p = d >= 6 ? 0.95 : 0.8;
+  return rng() < p ? { type: 'redeal' } : { type: 'keep' };
+}
+
+/** Ponta que fica aberta depois de jogar a pedra (as duas pontas da mesa). */
+function endsAfter(s: GameState, t: Tile, side: Side): [number, number] {
+  const e = ends(s);
+  if (!e) return [lo(t), hi(t)];
+  if (side === 'left') return [lo(t) === e[0] ? hi(t) : lo(t), e[1]];
+  return [e[0], lo(t) === e[1] ? hi(t) : lo(t)];
 }
 
 /**
- * Jogada do bot: quer bater primeiro. Prioriza carroças (difíceis de encaixar),
- * deixa na ponta um número que ele ainda tem (controle do jogo) e, no 2x2,
- * evita fechar a ponta que o parceiro acabou de abrir. Pedras pesadas saem cedo
- * (protege num jogo trancado).
+ * Jogada do bot, conforme o nível da mesa (settings.botLevel):
+ *  • Fácil (padrão, o bot de sempre): larga carroças e pedras pesadas cedo e deixa na ponta
+ *    um número que ainda tem.
+ *  • Médio: tudo do fácil e mais — conta as pedras que já saíram, insiste no número em que
+ *    o adversário passou (trava), não fecha o número que o parceiro não tem, e prefere ser
+ *    "dono" de um número (ter todas as que faltam dele). Só usa o que a mesa inteira vê.
+ *  • Difícil: imagina as mãos dos outros e joga a partida até o fim várias vezes (hardAction).
  */
 export function botAction(s: GameState, rng: () => number = Math.random): Action {
+  if (s.settings.botLevel === 'dificil') return hardAction(s, rng);
+  return heuristicAction(s, rng);
+}
+
+/** Embaralha as pedras que este bot não vê entre os outros (respeitando quem já mostrou não ter um número). */
+function guessHands(s: GameState, seat: number, rng: () => number): GameState {
+  const seen = new Set<Tile>(handOf(s, seat));
+  for (const p of s.chain) seen.add(makeTile(p.a, p.b));
+  const pool = fullSet().filter((t) => !seen.has(t));
+  const voids = s.voids ?? {};
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const bag = pool.slice();
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    const hands: Record<string, Tile[]> = { [String(seat)]: handOf(s, seat).slice() };
+    let ok = true;
+    // quem tem mais restrição escolhe primeiro
+    const others = s.players.map((_, i) => i).filter((i) => i !== seat).sort((x, y) => (voids[String(y)]?.length ?? 0) - (voids[String(x)]?.length ?? 0));
+    for (const o of others) {
+      const need = handOf(s, o).length;
+      const no = voids[String(o)] ?? [];
+      const mine: Tile[] = [];
+      for (let k = 0; k < bag.length && mine.length < need; ) {
+        const t = bag[k];
+        if (attempt < 19 && no.some((x) => x === lo(t) || x === hi(t))) k++;
+        else {
+          mine.push(t);
+          bag.splice(k, 1);
+        }
+      }
+      if (mine.length < need) {
+        ok = false;
+        break;
+      }
+      hands[String(o)] = mine.sort((x, y) => x - y);
+    }
+    if (ok) return { ...s, hands, boneyard: bag };
+  }
+  return s;
+}
+
+/**
+ * Bot difícil: imagina várias vezes como podem estar as mãos dos outros (só com o que a mesa viu),
+ * joga a partida até o fim em cada caso e escolhe a pedra que mais vezes leva a dupla à vitória.
+ */
+function hardAction(s: GameState, rng: () => number): Action {
   const seat = s.turn;
+  const opts: { t: Tile; side: Side }[] = [];
+  for (const t of handOf(s, seat)) for (const side of playableSides(s, t)) opts.push({ t, side });
+  if (opts.length <= 1) return heuristicAction(s, rng);
+  const mySide = sideOf(s, seat);
+  const SAMPLES = 24;
+  const wins = opts.map(() => 0);
+  for (let k = 0; k < SAMPLES; k++) {
+    const world = guessHands(s, seat, rng);
+    opts.forEach((o, i) => {
+      let g = applyAction(world, seat, { type: 'play', tile: o.t, side: o.side }, rng);
+      let guard = 0;
+      while (g.phase === 'playing' && !g.redealOffer.length && guard++ < 80) g = applyAction(g, g.turn, heuristicAction(g, rng), rng);
+      const w = g.lastResult?.winnerSide;
+      const pips = g.lastResult?.pips ?? [];
+      wins[i] += w === mySide ? 1 : w == null ? 0.5 : 0;
+      wins[i] -= (pips[seat] ?? 0) * 0.001; // empate na contagem: sobra menos ponto na mão
+    });
+  }
+  let best = 0;
+  wins.forEach((w, i) => {
+    if (w > wins[best]) best = i;
+  });
+  return { type: 'play', tile: opts[best].t, side: opts[best].side };
+}
+
+function heuristicAction(s: GameState, rng: () => number = Math.random): Action {
+  const level: BotLevel = s.settings.botLevel === 'facil' || !s.settings.botLevel ? 'facil' : 'medio';
+  const seat = s.turn;
+  const n = s.players.length;
   const hand = handOf(s, seat);
-  const e = ends(s);
+  const voids = s.voids ?? {};
+  const lacks = (who: number, num: number) => (voids[String(who)] ?? []).includes(num);
+  const next = (seat + 1) % n;
+  const partner = s.settings.teams ? (seat + 2) % n : -1;
+  const opponents = s.players.map((_, i) => i).filter((i) => i !== seat && i !== partner);
+
+  // pedras que ainda não apareceram para este bot (nem na mesa nem na mão dele)
+  const seen = new Set<Tile>(hand);
+  for (const p of s.chain) seen.add(makeTile(p.a, p.b));
+  const unseenOf = (num: number) => fullSet().filter((t) => !seen.has(t) && (lo(t) === num || hi(t) === num)).length;
+
   const opts: { t: Tile; side: Side; score: number }[] = [];
   for (const t of hand) {
     for (const side of playableSides(s, t)) {
-      let openEnd = -1;
-      if (e) {
-        const end = side === 'left' ? e[0] : e[1];
-        openEnd = lo(t) === end ? hi(t) : lo(t);
-      }
       const rest = hand.filter((x) => x !== t);
-      const control = openEnd >= 0 ? rest.filter((x) => lo(x) === openEnd || hi(x) === openEnd).length : 0;
-      const score = (isDouble(t) ? 6 : 0) + control * 2.5 + pipsOf(t) * 0.4 + rng() * 1.2;
+      let score: number;
+      {
+        const [L, R] = endsAfter(s, t, side);
+        const has = (num: number) => rest.filter((x) => lo(x) === num || hi(x) === num).length;
+        const control = s.chain.length ? has(side === 'left' ? L : R) : level === 'facil' ? 0 : Math.max(has(L), has(R));
+        score = (isDouble(t) ? 6 : 0) + control * 2.5 + pipsOf(t) * 0.4 + rng() * (level === 'facil' ? 1.2 : 0.3);
+        if (level === 'medio') {
+          for (const num of L === R ? [L] : [L, R]) {
+            // o próximo (adversário) não tem esse número: ele passa
+            if (opponents.includes(next) && lacks(next, num)) score += 4;
+            else if (opponents.some((o) => lacks(o, num))) score += 1.5;
+            // parceiro não tem esse número: não deixa ele travado
+            if (partner >= 0 && lacks(partner, num)) score -= 3.5;
+            // dono do número: todas as que faltam estão comigo → ninguém mais joga nele
+            const mineLeft = has(num);
+            const out = unseenOf(num);
+            if (mineLeft > 0 && out === 0) score += 3;
+            // número quase esgotado e eu sem ele: perigo de ficar sem jogada
+            if (mineLeft === 0 && out <= 1) score -= 1.5;
+          }
+          // última pedra: bate sem pensar
+          if (rest.length === 0) score += 100;
+        }
+      }
       opts.push({ t, side, score });
     }
   }

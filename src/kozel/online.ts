@@ -4,7 +4,7 @@
 // Cada jogada passa por uma transação validada pelo motor (engine.ts).
 import { collection, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, setDoc, Transaction, updateDoc, where, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
-import { Action, applyAction, autoAction, createGame, GameState, isBot, pickBots, Player } from './engine';
+import { Action, applyAction, autoAction, BotLevel, createGame, GameState, isBot, pickBots, Player } from './engine';
 import { randomAvatarId } from './components/avatars';
 
 export const TURN_SECONDS = 25;
@@ -128,6 +128,7 @@ export interface RoomOptions {
   capacity: 2 | 4;
   teams: boolean;
   target: number;
+  botLevel?: BotLevel; // só no jogo contra bots
 }
 
 const COLL = 'kozelRooms';

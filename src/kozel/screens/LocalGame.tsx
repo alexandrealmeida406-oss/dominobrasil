@@ -21,7 +21,7 @@ function newRoom(name: string, avatar: string, opt: RoomOptions, photo = ''): Ro
     capacity: opt.capacity,
     teams: opt.teams,
     target: opt.target,
-    game: createGame(players, { teams: opt.teams, target: opt.target }),
+    game: createGame(players, { teams: opt.teams, target: opt.target, botLevel: opt.botLevel ?? 'medio' }),
     turnStartedAt: Date.now(),
     bubbles: {},
     createdAt: Date.now(),

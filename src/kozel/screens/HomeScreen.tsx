@@ -12,6 +12,7 @@ import { Profile } from '../storage';
 import { googleLoginAvailable } from '../firebase';
 import { useTexts } from '../texts';
 import { abrirAtualizacao, CANAL, VERSAO } from '../version';
+import { BotLevel } from '../engine';
 
 interface Props {
   busy: boolean;
@@ -34,6 +35,12 @@ interface Props {
   onDeleteAccount?: () => void;
 }
 
+const LEVELS: { key: BotLevel; label: string; icon: string; sub: string; color: string; dark: string }[] = [
+  { key: 'facil', label: 'Fácil', icon: '🙂', sub: 'o bot de sempre', color: '#2e9e5b', dark: '#1d6b3c' },
+  { key: 'medio', label: 'Médio', icon: '🤔', sub: 'conta pedra e trava', color: '#d98b1c', dark: '#9a600f' },
+  { key: 'dificil', label: 'Difícil', icon: '😈', sub: 'pensa a partida inteira', color: '#c33b3b', dark: '#862525' },
+];
+
 const MODES = [
   { key: '2', label: '2', capacity: 2 as const, teams: false },
   { key: '2x2', label: '2X2', capacity: 4 as const, teams: true },
@@ -49,6 +56,8 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
   const [photo, setPhoto] = useState(defaultPhoto ?? '');
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
+  const [levelPick, setLevelPick] = useState(false); // escolha do nível antes do jogo contra bots
+  const [level, setLevel] = useState<BotLevel>('facil'); // sempre começa no Fácil (o bot de sempre)
   const [code, setCode] = useState(defaultCode ?? ''); // vem preenchido quando chega por convite
   const target = 4; // raio de 4
   const [mode, setMode] = useState('2x2');
@@ -197,7 +206,7 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           <Pressable disabled={!okName || busy} onPress={() => onCreate(profile(), opt)} style={[styles.play, { marginTop: 10, marginBottom: 6 }, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.playTxt}>JOGAR ONLINE</Text>}
           </Pressable>
-          <Pressable disabled={!okName || busy} onPress={() => onBots(profile(), opt)} style={[styles.play, styles.botBtn, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
+          <Pressable disabled={!okName || busy} onPress={() => setLevelPick(true)} style={[styles.play, styles.botBtn, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
             <Text style={[styles.playTxt, { color: '#fff' }]}>CONTRA BOTS</Text>
           </Pressable>
           {onCourse && (
@@ -300,6 +309,40 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
         </View>
         <Segment title="Quantidade dos jogadores" options={MODES.map((x) => x.label)} value={m.label} onChange={(v) => setMode(MODES.find((x) => x.label === v)!.key)} width={W * 0.24} />
       </View>
+
+      {/* nível dos bots: aparece ao tocar CONTRA BOTS */}
+      <Modal transparent visible={levelPick} animationType="fade" supportedOrientations={['landscape']} statusBarTranslucent navigationBarTranslucent>
+        <Pressable style={styles.pickBg} onPress={() => setLevelPick(false)}>
+          <Pressable onPress={() => {}} style={[styles.pickBox, { width: Math.min(W * 0.62, 520) }]}>
+            <Text style={styles.pickTitle}>Nível dos bots</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
+              {LEVELS.map((l) => {
+                const on = l.key === level;
+                return (
+                  <Pressable
+                    key={l.key}
+                    onPress={() => setLevel(l.key)}
+                    style={[styles.levelBtn, on ? { backgroundColor: l.color, borderBottomColor: l.dark, borderColor: '#fff' } : styles.levelOff]}
+                  >
+                    <Text style={styles.levelIcon}>{l.icon}</Text>
+                    <Text style={styles.levelTxt}>{on ? '✓ ' : ''}{l.label}</Text>
+                    <Text style={styles.levelSub}>{l.sub}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Pressable
+              onPress={() => {
+                setLevelPick(false);
+                onBots(profile(), { ...opt, botLevel: level });
+              }}
+              style={[styles.play, styles.botBtn, { marginTop: 12, alignSelf: 'center', paddingHorizontal: 40 }]}
+            >
+              <Text style={[styles.playTxt, { color: '#fff' }]}>JOGAR</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* escolha de avatar */}
       <Modal transparent visible={picker} animationType="fade" supportedOrientations={['landscape']} statusBarTranslucent navigationBarTranslucent>
@@ -438,6 +481,11 @@ const styles = StyleSheet.create({
   ruleTxt: { color: '#fff', fontWeight: '700' },
   pickBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   pickBox: { backgroundColor: '#062c3a', borderRadius: 16, padding: 14, borderWidth: 2, borderColor: '#e2b23f' },
+  levelBtn: { alignItems: 'center', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 8, marginHorizontal: 6, flex: 1, borderBottomWidth: 4, borderWidth: 2 },
+  levelOff: { backgroundColor: '#14414f', borderColor: 'transparent', borderBottomColor: '#0a2a34', opacity: 0.75 },
+  levelIcon: { fontSize: 26 },
+  levelTxt: { color: '#fff', fontWeight: '900', fontSize: 17, marginTop: 2 },
+  levelSub: { color: '#fff', fontSize: 11, opacity: 0.9, marginTop: 2, textAlign: 'center' },
   pickTitle: { color: '#fff', fontWeight: '900', fontSize: 18, textAlign: 'center', marginBottom: 10 },
   pickItem: { margin: 5, borderRadius: 100, borderWidth: 3, borderColor: 'transparent' },
   pickOn: { borderColor: '#ffd84a' },
