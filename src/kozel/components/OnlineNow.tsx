@@ -5,6 +5,12 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useW
 import FaceAvatar from './avatars';
 import { listOnline, OnlinePerson } from '../online';
 
+export type InviteMode = { capacity: 2 | 4; teams: boolean };
+const INVITE_MODES: { label: string; sub: string; mode: InviteMode }[] = [
+  { label: '1X1', sub: 'você contra ele', mode: { capacity: 2, teams: false } },
+  { label: '2X2', sub: 'em dupla (completa com gente ou bots)', mode: { capacity: 4, teams: true } },
+];
+
 const STATUS: Record<string, string> = {
   home: 'na tela inicial',
   lobby: 'esperando numa mesa',
@@ -18,11 +24,13 @@ export default function OnlineNow({
   onJoin,
   onInvite,
   asButton = false,
+  chooseMode = false,
 }: {
   myUid: string | null;
   compact: boolean;
   onJoin?: (code: string) => void;
-  onInvite?: (p: OnlinePerson) => Promise<void>; // CHAMAR quem está livre (na tela inicial)
+  onInvite?: (p: OnlinePerson, mode?: InviteMode) => Promise<void>; // CHAMAR quem está livre (na tela inicial)
+  chooseMode?: boolean; // tela inicial: antes de chamar, escolhe 1X1 ou 2X2
   asButton?: boolean; // na sala de espera: botão "Chamar quem está online" em vez do selo
 }) {
   const { width: W, height: H } = useWindowDimensions();
@@ -31,12 +39,15 @@ export default function OnlineNow({
   const [err, setErr] = useState<string | null>(null);
   const [called, setCalled] = useState<Record<string, 'sending' | 'ok' | 'fail'>>({});
   const [callErr, setCallErr] = useState<string | null>(null);
-  async function call(p: OnlinePerson) {
+  const [pickFor, setPickFor] = useState<OnlinePerson | null>(null); // escolhendo 1X1 / 2X2 para chamar
+  async function call(p: OnlinePerson, mode?: InviteMode) {
     if (!onInvite) return;
+    if (chooseMode && !mode) return setPickFor(p);
+    setPickFor(null);
     setCallErr(null);
     setCalled((c) => ({ ...c, [p.uid]: 'sending' }));
     try {
-      await onInvite(p);
+      await onInvite(p, mode);
       setCalled((c) => ({ ...c, [p.uid]: 'ok' }));
     } catch (e: any) {
       setCalled((c) => ({ ...c, [p.uid]: 'fail' }));
@@ -137,6 +148,22 @@ export default function OnlineNow({
                 })}
               </ScrollView>
             )}
+            {pickFor && (
+              <View style={styles.pick}>
+                <Text style={styles.pickTitle}>Chamar {pickFor.name} para jogar:</Text>
+                <View style={{ flexDirection: 'row' }}>
+                  {INVITE_MODES.map((m) => (
+                    <Pressable key={m.label} onPress={() => call(pickFor, m.mode)} style={styles.modeBtn}>
+                      <Text style={styles.modeTxt}>{m.label}</Text>
+                      <Text style={styles.modeSub}>{m.sub}</Text>
+                    </Pressable>
+                  ))}
+                  <Pressable onPress={() => setPickFor(null)} style={[styles.modeBtn, styles.modeCancel]}>
+                    <Text style={[styles.modeTxt, { fontSize: 14 }]}>Cancelar</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
             {!!callErr && <Text style={[styles.foot, { color: '#ff8a80', fontSize: 13 }]}>{callErr}</Text>}
             <Text style={styles.foot}>
               {onInvite ? 'CHAMAR manda um convite para quem está na tela inicial. ' : ''}Aparece quem abriu o app nos últimos 2 minutos.
@@ -165,6 +192,12 @@ const styles = StyleSheet.create({
   call: { backgroundColor: '#2f8fe6', borderBottomColor: '#1a5fa6' },
   callBtn: { backgroundColor: '#0b3a4a', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1.5, borderColor: '#2fbf5b', marginLeft: 8 },
   callBtnTxt: { color: '#fff', fontWeight: '900', fontSize: 14 },
+  pick: { marginTop: 8, padding: 10, borderRadius: 12, backgroundColor: '#0b3a4a', borderWidth: 1.5, borderColor: '#2f8fe6' },
+  pickTitle: { color: '#fff', fontWeight: '900', fontSize: 14, marginBottom: 8, textAlign: 'center' },
+  modeBtn: { flex: 1, alignItems: 'center', backgroundColor: '#2f8fe6', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 6, marginHorizontal: 4, borderBottomWidth: 4, borderBottomColor: '#1a5fa6' },
+  modeCancel: { flex: 0.6, backgroundColor: '#5a5560', borderBottomColor: '#3a3540', justifyContent: 'center' },
+  modeTxt: { color: '#fff', fontWeight: '900', fontSize: 17 },
+  modeSub: { color: '#fff', fontSize: 10, opacity: 0.9, textAlign: 'center', marginTop: 2 },
   joinTxt: { color: '#123a06', fontWeight: '900', fontSize: 13 },
   empty: { color: '#cfc6e6', textAlign: 'center', marginVertical: 16 },
   foot: { color: '#8fa9b3', fontSize: 11, textAlign: 'center', marginTop: 8 },

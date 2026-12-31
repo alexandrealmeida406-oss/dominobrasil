@@ -136,11 +136,12 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
             myUid={myUid}
             compact={narrow}
             onJoin={(c) => (okName ? onJoin(profile(), c) : setCode(c))}
+            chooseMode
             onInvite={
               onInviteOnline &&
-              (async (person) => {
+              (async (person, mode) => {
                 if (!okName) throw new Error('Digite seu apelido antes de chamar alguém.');
-                await onInviteOnline(profile(), opt, person);
+                await onInviteOnline(profile(), mode ? { ...opt, ...mode } : opt, person);
               })
             }
           />
