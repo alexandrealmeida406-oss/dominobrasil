@@ -672,7 +672,7 @@ export async function sendTimeout(code: string, moveNo: number): Promise<void> {
 }
 
 /** Dono da mesa completa as cadeiras vazias com bots e a partida começa. */
-export async function fillWithBots(code: string, uid: string): Promise<void> {
+export async function fillWithBots(code: string, uid: string, botLevel: BotLevel = 'facil'): Promise<void> {
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(roomRef(code));
     const room = snap.data() as Room;
@@ -687,7 +687,7 @@ export async function fillWithBots(code: string, uid: string): Promise<void> {
       playerUids: players.map((p) => p.uid),
       status: 'playing',
       pairsDrawn: room.teams,
-      game: createGame(players, { teams: room.teams, target: room.target }),
+      game: createGame(players, { teams: room.teams, target: room.target, botLevel }),
       turnStartedAt: Date.now(),
     });
   });
@@ -709,7 +709,7 @@ export async function voteRematch(code: string, uid: string, yes: boolean): Prom
     const humans = room.players.filter((p) => !isBot(p.uid));
     const me = room.players.find((p) => p.uid === uid);
     if (humans.every((p) => votes[p.uid] === 'yes')) {
-      const game = createGame(room.players, { teams: room.teams, target: room.target });
+      const game = createGame(room.players, { teams: room.teams, target: room.target, botLevel: room.game?.settings.botLevel }); // revanche: mesmo nível dos bots
       tx.update(roomRef(code), { game, turnStartedAt: Date.now(), bubbles: {}, rematchVotes: {}, quit: {}, botTouched: false, notice: { text: 'Revanche! Bora pro próximo raio 🔥', at: Date.now() } });
       return;
     }

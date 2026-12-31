@@ -5,13 +5,15 @@ import { ActivityIndicator, Linking, Platform, Pressable, Share, StyleSheet, Tex
 import { Avatar } from '../components/Seat';
 import Tile from '../components/Tile';
 import { isReserved, RESERVED_MS, Room } from '../online';
+import BotLevelPicker from '../components/BotLevelPicker';
+import { BotLevel } from '../engine';
 
 interface Props {
   room: Room;
   uid: string;
   error: string | null;
   onLeave: () => void;
-  onFillBots: () => void;
+  onFillBots: (level: BotLevel) => void;
   onInvite?: () => void; // mandou o convite: vira mesa de amigos
   onExpired?: () => void; // (sem uso: mesa com alguém dentro espera sem prazo)
 }
@@ -33,6 +35,7 @@ async function inviteWhatsApp(code: string) {
 export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onInvite, onExpired }: Props) {
 
   const { width: W, height: H } = useWindowDimensions();
+  const [levelPick, setLevelPick] = React.useState(false);
   // relógio da reserva de 5 min (atualiza o aviso a cada 15 s)
   const [now, setNow] = React.useState(Date.now());
   React.useEffect(() => {
@@ -112,12 +115,20 @@ export default function LobbyScreen({ room, uid, error, onLeave, onFillBots, onI
           <Text style={styles.cancelTxt}>Cancelar</Text>
         </Pressable>
         {room.playerUids.includes(uid) && room.players.length < cap && (
-          <Pressable onPress={onFillBots} style={[styles.cancel, styles.botsBtn]}>
+          <Pressable onPress={() => setLevelPick(true)} style={[styles.cancel, styles.botsBtn]}>
             <Text style={[styles.cancelTxt, { color: '#fff' }]}>Completar com bots</Text>
           </Pressable>
         )}
       </View>
       {error && <Text style={{ color: '#ff8a80', marginTop: 6 }}>{error}</Text>}
+      <BotLevelPicker
+        visible={levelPick}
+        onClose={() => setLevelPick(false)}
+        onPick={(l) => {
+          setLevelPick(false);
+          onFillBots(l);
+        }}
+      />
     </View>
   );
 }

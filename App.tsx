@@ -791,7 +791,7 @@ export default function App() {
           uid={uid}
           error={error}
           onLeave={exit}
-          onFillBots={() => run(() => fillWithBots(room.code, uid))}
+          onFillBots={(level) => run(() => fillWithBots(room.code, uid, level))}
           onInvite={() => markInvited(room.code).catch(() => {})}
           onExpired={() => {
             closeExpiredRoom(room.code).catch(() => {});
