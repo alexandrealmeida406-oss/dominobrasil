@@ -661,7 +661,8 @@ export async function sendTimeout(code: string, moveNo: number): Promise<void> {
     const whoseUid = g.players[offerSeat >= 0 ? offerSeat : g.turn].uid;
     // quem saiu da mesa joga no automático rapidinho; os outros têm os 25 s
     const away = isAway(room, whoseUid);
-    if (waited < (away ? 1500 : TURN_SECONDS * 1000)) return;
+    // (ausente: sem espera — o relógio de cada celular pode estar um pouco diferente do que gravou a jogada)
+    if (!away && waited < TURN_SECONDS * 1000 - 3000) return;
     // decisão dos 5 dobres sem resposta → joga assim; senão, jogada automática
     const game = offerSeat >= 0 ? applyAction(g, offerSeat, { type: 'keep' }) : applyAction(g, g.turn, autoAction(g));
     // jogada feita pelo automático por alguém que saiu da mesa = robô na cadeira

@@ -489,7 +489,7 @@ export default function App() {
     if (!room || !g || !uid || driverUid !== uid || g.phase !== 'playing') return;
     const seat = g.redealOffer?.length ? g.redealOffer[0] : g.turn;
     const who = g.players[seat]?.uid;
-    if (!who || isBot(who) || who === uid || !isAway(room, who) || lastAwayMove.current === g.moveNo) return;
+    if (!who || isBot(who) || who === uid || !isAway(room, who)) return;
     const id = setTimeout(() => {
       lastAwayMove.current = g.moveNo;
       sendTimeout(room.code, g.moveNo).catch(() => {});
@@ -526,26 +526,30 @@ export default function App() {
     return () => clearTimeout(id);
   }, [toast?.at]);
 
-  // reserva de quem pilota: se o piloto saiu de repente (sem avisar), a vez do bot/ausente não
-  // pode travar a mesa. Cada jogador presente espera um pouco (escalonado) e joga por ele;
-  // o servidor só aceita uma jogada por vez (confere o número da jogada).
+  // reserva de quem pilota (vigia): se a vez do bot/ausente não andar, qualquer jogador de verdade
+  // na mesa joga por ele — inclusive o próprio piloto, se a jogada dele falhou. Conta o tempo pelo
+  // relógio deste celular (desde que viu a jogada), não pelo horário gravado por outro aparelho,
+  // e tenta de novo a cada 5 s; o servidor só aceita uma jogada por vez (confere o número da jogada).
   const myRealIdx = room?.game ? room.game.players.filter((pl) => !isBot(pl.uid)).findIndex((pl) => pl.uid === uid) : -1;
+  const moveSeen = useRef<{ moveNo: number; at: number }>({ moveNo: -1, at: 0 });
   useEffect(() => {
     const g = room?.game;
-    if (!room || !g || !uid || driverUid === uid || g.phase !== 'playing' || myRealIdx < 0 || isAway(room, uid)) return;
+    if (!room || !g || !uid || g.phase !== 'playing' || myRealIdx < 0) return;
+    if (moveSeen.current.moveNo !== g.moveNo) moveSeen.current = { moveNo: g.moveNo, at: Date.now() };
     const seat = g.redealOffer?.length ? g.redealOffer[0] : g.turn;
     const who = g.players[seat]?.uid;
     if (!who || who === uid) return;
     const bot = isBot(who);
     if (!bot && !isAway(room, who)) return; // vez de alguém presente: o cronômetro de 25 s resolve
     const moveNo = g.moveNo;
+    const wait = (driverUid === uid ? 6000 : 5000 + myRealIdx * 1000) - (Date.now() - moveSeen.current.at);
     const id = setTimeout(() => {
       const cur = roomLatest.current?.game;
       if (!cur || cur.moveNo !== moveNo || cur.phase !== 'playing') return;
       if (!bot) return void sendTimeout(room.code, moveNo).catch(() => {});
       if (cur.redealOffer?.length) sendAction(room.code, who, botRedealChoice(cur, seat), moveNo).catch(() => {});
       else sendAction(room.code, who, botAction(cur), moveNo).catch(() => {});
-    }, (bot ? 3200 : 6000) + myRealIdx * 1200); // bot: assume rápido se o piloto sumir (antes 6 s por jogada)
+    }, Math.max(0, wait));
     return () => clearTimeout(id);
   }, [room?.game?.moveNo, room?.game?.phase, driverUid, tick, uid]);
 

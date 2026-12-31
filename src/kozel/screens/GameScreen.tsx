@@ -278,14 +278,15 @@ export default function GameScreen({ room, uid, onAction, onTimeout, onBubble, o
   }, [mustPass, g.moveNo]);
 
   // tempo esgotado → joga pelo ausente
-  const fired = useRef(-1);
+  // (tenta de novo a cada 4 s se a jogada não andou — ex.: falha de rede ou relógio do celular diferente)
+  const fired = useRef({ moveNo: -1, at: 0 });
   const elapsed = (now - room.turnStartedAt) / 1000;
   const remaining = course ? TURN_SECONDS : Math.max(0, TURN_SECONDS - elapsed);
   useEffect(() => {
-    if (g.phase === 'playing' && elapsed > TURN_SECONDS + 1.5 && fired.current !== g.moveNo && !nowOverride && !course) {
-      fired.current = g.moveNo;
-      onTimeout(g.moveNo);
-    }
+    if (g.phase !== 'playing' || elapsed <= TURN_SECONDS + 1.5 || nowOverride || course) return;
+    if (fired.current.moveNo === g.moveNo && Date.now() - fired.current.at < 4000) return;
+    fired.current = { moveNo: g.moveNo, at: Date.now() };
+    onTimeout(g.moveNo);
   }, [now]);
 
   // fim de partida: revela (3,5 s) → cartões → próxima partida sozinha
