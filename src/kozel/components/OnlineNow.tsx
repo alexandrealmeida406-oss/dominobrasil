@@ -89,10 +89,10 @@ export default function OnlineNow({
             refresh();
           }}
           hitSlop={8}
-          style={[styles.badge, compact && { paddingHorizontal: 9, paddingVertical: 7 }]}
+          style={[styles.badge, compact && { paddingHorizontal: 6, paddingVertical: 3 }]}
         >
           <View style={styles.dot} />
-          <Text style={[styles.badgeTxt, compact && { fontSize: 11 }]}>Quem Online</Text>
+          <Text style={[styles.badgeTxt, compact && { fontSize: 10 }]}>Quem Online</Text>
         </Pressable>
       )}
 
@@ -176,9 +176,9 @@ export default function OnlineNow({
 }
 
 const styles = StyleSheet.create({
-  badge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0b3a4a', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginRight: 8, borderWidth: 1.5, borderColor: '#2fbf5b' },
-  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#35d66a', marginRight: 6 },
-  badgeTxt: { color: '#fff', fontWeight: '900', fontSize: 12 },
+  badge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0b3a4a', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4, marginRight: 8, borderWidth: 1, borderColor: '#2fbf5b' },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#35d66a', marginRight: 4 },
+  badgeTxt: { color: '#fff', fontWeight: '800', fontSize: 11 },
   bg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   box: { backgroundColor: '#062c3a', borderRadius: 16, padding: 14, borderWidth: 2, borderColor: '#e2b23f' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
