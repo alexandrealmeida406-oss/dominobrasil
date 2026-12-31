@@ -2,7 +2,7 @@
 // Fluxo igual ao do app: escolhe partidas para vencer e jogadores (2 / 2X2 / 4),
 // cria a mesa e, quando todas as cadeiras enchem, a partida começa sozinha.
 // Cada jogada passa por uma transação validada pelo motor (engine.ts).
-import { collection, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, setDoc, Transaction, updateDoc, where, deleteDoc } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, setDoc, Transaction, updateDoc, where, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { Action, applyAction, autoAction, BotLevel, createGame, GameState, isBot, pickBots, Player } from './engine';
 import { randomAvatarId } from './components/avatars';
@@ -973,4 +973,41 @@ async function backfillRealPlayers(): Promise<string> {
   }
   await setDoc(mark, { at: Date.now(), rooms: codes });
   return `${codes.length} partidas importadas`;
+}
+
+
+// ---------- Quem está online (tela inicial) ----------
+// Cada celular com o app aberto grava "estou aqui" a cada minuto em kozelOnline/{uid}.
+// Barato para o plano grátis: ninguém fica ouvindo em tempo real — o número é contado de tempos
+// em tempos e a lista só é lida quando alguém abre.
+export type OnlineStatus = 'home' | 'lobby' | 'playing' | 'bots';
+export interface OnlinePerson {
+  uid: string;
+  name: string;
+  avatar: string;
+  status: OnlineStatus;
+  room: string; // mesa esperando gente (só em 'lobby' com mesa aberta), senão ''
+  at: number;
+}
+const ONLINE = 'kozelOnline';
+export const ONLINE_MS = 2 * 60_000; // visto nos últimos 2 min = online
+
+export async function pingOnline(uid: string, p: { name: string; avatar: string }, status: OnlineStatus, room = ''): Promise<void> {
+  const person: OnlinePerson = { uid, name: (p.name || 'Jogador').slice(0, 14), avatar: p.avatar || '', status, room, at: Date.now() };
+  await setDoc(doc(db, ONLINE, uid), person);
+}
+
+/** App fechou / foi para o fundo: sai da lista na hora. */
+export async function leaveOnline(uid: string): Promise<void> {
+  await updateDoc(doc(db, ONLINE, uid), { at: 0 });
+}
+
+export async function countOnline(): Promise<number> {
+  const q = query(collection(db, ONLINE), where('at', '>', Date.now() - ONLINE_MS));
+  return (await getCountFromServer(q)).data().count;
+}
+
+export async function listOnline(): Promise<OnlinePerson[]> {
+  const q = query(collection(db, ONLINE), where('at', '>', Date.now() - ONLINE_MS), orderBy('at', 'desc'), limit(60));
+  return (await getDocs(q)).docs.map((d) => d.data() as OnlinePerson);
 }

@@ -13,6 +13,7 @@ import { googleLoginAvailable } from '../firebase';
 import { useTexts } from '../texts';
 import { abrirAtualizacao, CANAL, VERSAO } from '../version';
 import BotLevelPicker from '../components/BotLevelPicker';
+import OnlineNow from '../components/OnlineNow';
 
 interface Props {
   busy: boolean;
@@ -33,6 +34,7 @@ interface Props {
   onGoogleSafari?: (p: Profile) => void; // atalho do iPhone: plano B, entrar pelo Safari
   onSignOut: () => void;
   onDeleteAccount?: () => void;
+  myUid?: string | null; // para a lista de quem está online
 }
 
 const MODES = [
@@ -42,7 +44,7 @@ const MODES = [
 ];
 
 /** Abre onde atualizar: Play Store (app da Play) ou a página do APK (app baixado do site). */
-export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onGoogleSafari, onSignOut, onDeleteAccount }: Props) {
+export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onGoogleSafari, onSignOut, onDeleteAccount, myUid = null }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const [name, setName] = useState(defaultName);
   const [avatar, setAvatar] = useState(defaultAvatar);
@@ -128,6 +130,8 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, marginHorizontal: 6 }}>
+          {/* quem está online agora; sem apelido, o ENTRAR da lista só preenche o código da mesa */}
+          <OnlineNow myUid={myUid} compact={narrow} onJoin={(c) => (okName ? onJoin(profile(), c) : setCode(c))} />
           {onAdmin && (
             <Pressable onPress={onAdmin} hitSlop={10} style={[styles.rankBtn, styles.adminBtn, narrow && { paddingHorizontal: 12, paddingVertical: 8 }]}>
               <Text style={[styles.rankTxt, { color: '#fff' }, narrow && { fontSize: 13 }]}>{narrow ? '📊' : '📊 PAINEL'}</Text>

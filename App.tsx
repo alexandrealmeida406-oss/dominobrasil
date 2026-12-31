@@ -41,6 +41,10 @@ import {
   sendTimeout,
   watchRoom,
   deleteMyData,
+  isReserved,
+  leaveOnline,
+  pingOnline,
+  OnlineStatus,
 } from './src/kozel/online';
 import HomeScreen from './src/kozel/screens/HomeScreen';
 import LobbyScreen from './src/kozel/screens/LobbyScreen';
@@ -474,6 +478,29 @@ export default function App() {
     return () => clearInterval(id);
   }, [playing]);
 
+  // "estou online" para a lista da tela inicial: a cada minuto com o app aberto, e na hora em que
+  // muda o que a pessoa está fazendo (tela inicial / esperando mesa / jogando / contra bots)
+  const onlineStatus: OnlineStatus = local || course ? 'bots' : room && code ? (room.status === 'lobby' || !room.game ? 'lobby' : 'playing') : 'home';
+  const openRoom =
+    onlineStatus === 'lobby' && room && room.public !== false && !isReserved(room, Date.now()) && room.players.length < room.capacity ? room.code : '';
+  useEffect(() => {
+    if (!uid) return;
+    const ping = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      pingOnline(uid, { name, avatar }, onlineStatus, openRoom).catch(() => {});
+    };
+    ping();
+    const id = setInterval(ping, 60_000);
+    const onVis = () => (document.visibilityState === 'hidden' ? leaveOnline(uid).catch(() => {}) : ping());
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+    const appSub = Platform.OS !== 'web' ? AppState.addEventListener('change', (st) => (st === 'active' ? ping() : st === 'background' && leaveOnline(uid).catch(() => {}))) : null;
+    return () => {
+      clearInterval(id);
+      appSub?.remove();
+      if (Platform.OS === 'web' && typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [uid, name, avatar, onlineStatus, openRoom]);
+
   // quem "pilota" os bots e os ausentes: o 1º jogador de verdade que está na mesa
   const driverUid = (() => {
     const g = room?.game;
@@ -768,6 +795,7 @@ export default function App() {
             })
           }
           onDeleteAccount={() => setConfirmDelete(true)}
+          myUid={uid}
           onCourse={(p) => setCourse({ name: p.name.trim() || 'Você', avatar: p.avatar, photo: p.photo })}
           onBots={(p, opt) => {
             remember(p);
