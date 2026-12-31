@@ -206,7 +206,10 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
           <Pressable disabled={!okName || busy} onPress={() => onCreate(profile(), opt)} style={[styles.play, { marginTop: 10, marginBottom: 6 }, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.playTxt}>JOGAR ONLINE</Text>}
           </Pressable>
-          <Pressable disabled={!okName || busy} onPress={() => setLevelPick(true)} style={[styles.play, styles.botBtn, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
+          <Pressable disabled={!okName || busy} onPress={() => {
+              setLevel('facil');
+              setLevelPick(true);
+            }} style={[styles.play, styles.botBtn, H < 520 && styles.playSmall, (!okName || busy) && { opacity: 0.45 }]}>
             <Text style={[styles.playTxt, { color: '#fff' }]}>CONTRA BOTS</Text>
           </Pressable>
           {onCourse && (
