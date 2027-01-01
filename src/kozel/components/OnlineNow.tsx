@@ -92,7 +92,7 @@ export default function OnlineNow({
           style={[styles.badge, compact && { paddingHorizontal: 6, paddingVertical: 3 }]}
         >
           <View style={styles.dot} />
-          <Text style={[styles.badgeTxt, compact && { fontSize: 10 }]}>Quem Online</Text>
+          <Text style={[styles.badgeTxt, compact && { fontSize: 10 }]}>Alguém Online?</Text>
         </Pressable>
       )}
 
