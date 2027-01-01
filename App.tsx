@@ -42,6 +42,8 @@ import {
   watchRoom,
   deleteMyData,
   isReserved,
+  fetchRoom,
+  TURN_SECONDS,
   leaveOnline,
   pingOnline,
   OnlineStatus,
@@ -411,17 +413,42 @@ export default function App() {
     remember({ name: name || google.name.split(' ')[0].slice(0, 14), avatar: avatar || 'a1', photo: google.photo });
   }, [profileLoaded, google?.photo]);
 
+  // escuta da mesa em tempo real. No iPhone (app na tela inicial) essa escuta às vezes para sem avisar
+  // depois que o app vai para o fundo: a tela congela numa jogada antiga e nenhuma pedra entra
+  // (o servidor já andou). Por isso há uma "vigia": relê a mesa direto do servidor e reinicia a escuta.
+  const [resub, setResub] = useState(0);
+  const lastSnapAt = useRef(Date.now());
   useEffect(() => {
     if (!code) return;
     return watchRoom(
       code,
       (r) => {
+        lastSnapAt.current = Date.now();
         setRoom(r);
         if (!r) setCode(null);
       },
       (e) => setError(e.message),
     );
-  }, [code]);
+  }, [code, resub]);
+  const refreshing = useRef(false);
+  const refreshRoom = (why: string) => {
+    const c = code;
+    if (!c || refreshing.current) return;
+    refreshing.current = true;
+    fetchRoom(c)
+      .then((r) => {
+        lastSnapAt.current = Date.now();
+        const cur = roomLatest.current;
+        if (!r) return;
+        // só aceita se for igual ou mais nova do que a que está na tela
+        if (!cur || (r.game?.moveNo ?? -1) >= (cur.game?.moveNo ?? -1) || r.status !== cur.status) setRoom(r);
+        setResub((n) => n + 1);
+      })
+      .catch(() => {})
+      .finally(() => {
+        refreshing.current = false;
+      });
+  };
 
   // esperando no lobby: avisa que ainda tem gente aqui e, se eu estiver sozinho,
   // procuro uma mesa igual mais antiga para juntar (prioridade para gente de verdade)
@@ -484,6 +511,31 @@ export default function App() {
     const id = setInterval(() => setTick((t) => t + 1), 5000);
     return () => clearInterval(id);
   }, [playing]);
+
+  // vigia da escuta: mesa parada há muito tempo, ou tempo da vez já estourado sem novidade → relê do servidor
+  useEffect(() => {
+    const g = room?.game;
+    if (!code || !g || g.phase !== 'playing') return;
+    const quiet = Date.now() - lastSnapAt.current;
+    const overdue = Date.now() - (room?.turnStartedAt ?? Date.now()) > (TURN_SECONDS + 3) * 1000;
+    if (quiet > 25_000 || (overdue && quiet > 6_000)) refreshRoom('vigia');
+  }, [tick]);
+  // app voltou para a frente: relê na hora (a escuta pode ter morrido enquanto estava no fundo)
+  useEffect(() => {
+    if (!code || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onVis = () => document.visibilityState === 'visible' && refreshRoom('voltou');
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pageshow', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pageshow', onVis);
+    };
+  }, [code]);
+  useEffect(() => {
+    if (!code || Platform.OS === 'web') return;
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && refreshRoom('voltou'));
+    return () => sub.remove();
+  }, [code]);
 
   // convite direto (alguém tocou CHAMAR na lista de online): aparece quando estou livre
   const [invite2, setInvite2] = useState<Invite | null>(null);
@@ -865,7 +917,19 @@ export default function App() {
         <GameScreen
           room={room}
           uid={uid}
-          onAction={(a) => sendAction(room.code, uid, a)}
+          onAction={async (a) => {
+            // minha jogada: se foi aceita mas a tela não mudou em 2,5 s, a escuta parou → relê
+            const before = room.game?.moveNo ?? -1;
+            try {
+              await sendAction(room.code, uid, a);
+            } catch (e) {
+              refreshRoom('erro');
+              throw e;
+            }
+            setTimeout(() => {
+              if ((roomLatest.current?.game?.moveNo ?? -1) === before) refreshRoom('sem eco');
+            }, 2500);
+          }}
           onTimeout={(moveNo) => sendTimeout(room.code, moveNo).catch(() => {})}
           onBubble={(t) => sendBubble(room.code, uid, t).catch(() => {})}
           onRematch={() => run(() => rematch(room.code, uid))}

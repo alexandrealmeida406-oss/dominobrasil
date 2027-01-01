@@ -2,7 +2,7 @@
 // Fluxo igual ao do app: escolhe partidas para vencer e jogadores (2 / 2X2 / 4),
 // cria a mesa e, quando todas as cadeiras enchem, a partida começa sozinha.
 // Cada jogada passa por uma transação validada pelo motor (engine.ts).
-import { collection, doc, getCountFromServer, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, setDoc, Transaction, updateDoc, where, deleteDoc } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, getDocFromServer, getDocs, increment, limit, onSnapshot, orderBy, query, runTransaction, setDoc, Transaction, updateDoc, where, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { Action, applyAction, autoAction, BotLevel, createGame, GameState, isBot, pickBots, Player } from './engine';
 import { randomAvatarId } from './components/avatars';
@@ -752,6 +752,12 @@ export async function rematch(code: string, uid: string): Promise<void> {
 /** Emoji ou frase rápida (balão em cima do avatar por alguns segundos). */
 export async function sendBubble(code: string, uid: string, text: string): Promise<void> {
   await updateDoc(roomRef(code), { [`bubbles.${uid}`]: { text, at: Date.now() }, [`seen.${uid}`]: Date.now() });
+}
+
+/** Lê a mesa direto do servidor (quando a escuta em tempo real parece ter parado). */
+export async function fetchRoom(code: string): Promise<Room | null> {
+  const snap = await getDocFromServer(roomRef(code));
+  return snap.exists() ? (snap.data() as Room) : null;
 }
 
 export function watchRoom(code: string, cb: (room: Room | null) => void, onError?: (e: Error) => void) {
