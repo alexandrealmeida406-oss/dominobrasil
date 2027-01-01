@@ -1,5 +1,5 @@
 // Número da versão mostrado no app (igual ao da Play Store). Aumente a cada versão publicada.
-export const VERSAO = 18; // = versionCode da Play (run do playstore-aab)
+export const VERSAO = 19; // = versionCode da Play (run do playstore-aab)
 // De onde veio o app Android: "play" (Play Store) ou "apk" (APK do site) — definido na hora de gerar.
 export const CANAL = process.env.EXPO_PUBLIC_CANAL ?? '';
 
