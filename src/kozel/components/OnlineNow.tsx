@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import FaceAvatar from './avatars';
-import { listOnline, OnlinePerson } from '../online';
+import { INVITE_MS, listOnline, OnlinePerson } from '../online';
 
 export type InviteMode = { capacity: 2 | 4; teams: boolean };
 const INVITE_MODES: { label: string; sub: string; mode: InviteMode }[] = [
@@ -49,6 +49,7 @@ export default function OnlineNow({
     try {
       await onInvite(p, mode);
       setCalled((c) => ({ ...c, [p.uid]: 'ok' }));
+      setTimeout(() => setCalled((c) => ({ ...c, [p.uid]: undefined as any })), INVITE_MS); // venceu: libera o botão
     } catch (e: any) {
       setCalled((c) => ({ ...c, [p.uid]: 'fail' }));
       setCallErr(e?.message ?? 'Não consegui chamar. Tente de novo.');
@@ -57,6 +58,8 @@ export default function OnlineNow({
 
   async function refresh() {
     setErr(null);
+    setCallErr(null);
+    setCalled({}); // QA-06: ao abrir/atualizar, dá para chamar de novo (o convite antigo vence em 3 min)
     setList(null);
     try {
       const l = await listOnline();

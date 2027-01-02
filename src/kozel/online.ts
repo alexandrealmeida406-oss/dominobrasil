@@ -559,7 +559,7 @@ export async function recordBotGame(uid: string, p: { name: string; avatar: stri
   await setDoc(
     doc(db, BOT_PLAYERS, uid),
     {
-      name: p.name,
+      name: p.name && p.name !== 'Você' ? p.name : `Visitante ${uid.slice(-4).toUpperCase()}`, // QA-13
       avatar: p.avatar ?? '',
       photo: p.photo ?? '',
       games: increment(1),

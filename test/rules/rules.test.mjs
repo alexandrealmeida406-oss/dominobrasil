@@ -118,10 +118,10 @@ await t('revanche: nova partida na mesma mesa soma de novo', async () => {
 });
 
 // 8) versões antigas do app (sem lastRoom): aceitas só na transição
-await t(STRICT ? 'formato antigo (sem lastRoom) é recusado nas regras definitivas' : 'formato antigo (sem lastRoom) ainda é aceito na transição', async () => {
+// 02/01/2027: a transição acabou (QA-02) — as regras publicadas já são as definitivas
+await t('formato antigo (sem lastRoom) é recusado', async () => {
   const { lastRoom, ...old } = res('R9', true);
-  const w = setDoc(doc(db('ana'), 'kozelPlayers', 'ana'), old, { merge: true });
-  await (STRICT ? assertFails(w) : assertSucceeds(w));
+  await assertFails(setDoc(doc(db('ana'), 'kozelPlayers', 'ana'), old, { merge: true }));
 });
 await t('Duplas Reais nunca aceita o formato antigo', async () => {
   const { lastRoom, ...old } = res('R9', true);

@@ -417,6 +417,8 @@ export default function App() {
   // depois que o app vai para o fundo: a tela congela numa jogada antiga e nenhuma pedra entra
   // (o servidor já andou). Por isso há uma "vigia": relê a mesa direto do servidor e reinicia a escuta.
   const [resub, setResub] = useState(0);
+  const codeLatest = useRef(code);
+  codeLatest.current = code;
   const lastSnapAt = useRef(Date.now());
   useEffect(() => {
     if (!code) return;
@@ -439,7 +441,7 @@ export default function App() {
       .then((r) => {
         lastSnapAt.current = Date.now();
         const cur = roomLatest.current;
-        if (!r) return;
+        if (!r || codeLatest.current !== c) return; // troquei de mesa enquanto buscava: descarta (QA-04)
         // só aceita se for igual ou mais nova do que a que está na tela
         if (!cur || (r.game?.moveNo ?? -1) >= (cur.game?.moveNo ?? -1) || r.status !== cur.status) setRoom(r);
         setResub((n) => n + 1);
@@ -874,7 +876,7 @@ export default function App() {
             await callOnline(c, modeLabel(opt), person, p);
             setCode(c);
           }}
-          onCourse={(p) => setCourse({ name: p.name.trim() || 'Você', avatar: p.avatar, photo: p.photo })}
+          onCourse={(p) => setCourse({ name: p.name.trim(), avatar: p.avatar, photo: p.photo })}
           onBots={(p, opt) => {
             remember(p);
             setLocal(opt);
@@ -993,9 +995,15 @@ export default function App() {
                 onPress={() => {
                   const inv = invite2;
                   setInvite2(null);
-                  clearInvite(uid!).catch(() => {});
+                  if (Date.now() - inv.at >= INVITE_MS) {
+                    clearInvite(uid!).catch(() => {});
+                    setError('Esse convite venceu. Peça para chamar de novo.');
+                    return;
+                  }
                   run(async () => {
-                    setCode(await joinRoom(inv.room, { uid: uid!, name: name || 'Jogador', avatar, photo }));
+                    const c = await joinRoom(inv.room, { uid: uid!, name: name || 'Jogador', avatar, photo });
+                    clearInvite(uid!).catch(() => {}); // só apaga depois de entrar (QA-05)
+                    setCode(c);
                   });
                 }}
               >

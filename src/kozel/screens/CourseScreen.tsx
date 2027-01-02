@@ -97,7 +97,8 @@ export default function CourseScreen({ name, avatar, photo = '', uid = null, onE
     setWrong(null);
     if (step.finish) {
       // entra na lista "🎓 Curso" do ranking
-      if (uid) recordCourseDone(uid, { name: name || 'Você', avatar, photo }).catch(() => {});
+      // QA-13: sem apelido vai para o ranking como "Visitante 1234" (final do uid), não "Você"
+      if (uid) recordCourseDone(uid, { name: name.trim() || `Visitante ${uid.slice(-4).toUpperCase()}`, avatar, photo }).catch(() => {});
       return onExit();
     }
     const rest = queue.slice(1);
