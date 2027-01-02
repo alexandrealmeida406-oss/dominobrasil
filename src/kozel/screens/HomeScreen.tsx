@@ -45,18 +45,28 @@ const MODES = [
 ];
 
 /** Abre onde atualizar: Play Store (app da Play) ou a página do APK (app baixado do site). */
+// rascunho da tela inicial: apelido/avatar/modo digitados continuam ao voltar do Ranking,
+// História ou Curso (a tela é desmontada e montada de novo) — QA v20
+const draft: { name?: string; avatar?: string; photo?: string; mode?: string } = {};
+
 export default function HomeScreen({ busy, error, defaultName, defaultAvatar, defaultPhoto, defaultCode, onCreate, onJoin, onBots, onCourse, onRanking, onClub, onAdmin, google, onGoogle, onGoogleSafari, onSignOut, onDeleteAccount, myUid = null, onInviteOnline }: Props) {
   const { width: W, height: H } = useWindowDimensions();
-  const [name, setName] = useState(defaultName);
-  const [avatar, setAvatar] = useState(defaultAvatar);
+  const [name, setName] = useState(draft.name ?? defaultName);
+  const [avatar, setAvatar] = useState(draft.avatar ?? defaultAvatar);
   const [cardY, setCardY] = useState(0); // onde o cartão começa (para não invadir a barra de baixo)
-  const [photo, setPhoto] = useState(defaultPhoto ?? '');
+  const [photo, setPhoto] = useState(draft.photo ?? defaultPhoto ?? '');
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const [levelPick, setLevelPick] = useState(false); // escolha do nível antes do jogo contra bots
   const [code, setCode] = useState(defaultCode ?? ''); // vem preenchido quando chega por convite
   const target = 4; // raio de 4
-  const [mode, setMode] = useState('2x2');
+  const [mode, setMode] = useState(draft.mode ?? '2x2');
+  useEffect(() => {
+    draft.name = name;
+    draft.avatar = avatar;
+    draft.photo = photo;
+    draft.mode = mode;
+  }, [name, avatar, photo, mode]);
   const okName = name.trim().length >= 2;
   const mesa = code.trim().toUpperCase(); // código da mesa em maiúsculas só na hora de usar
   // celular (qualquer tamanho, em pé ou deitado): sempre a barra de cima compacta, para não ficar
@@ -331,9 +341,12 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
       />
 
       {/* escolha de avatar */}
-      <Modal transparent visible={picker} animationType="fade" supportedOrientations={['landscape']} statusBarTranslucent navigationBarTranslucent>
-        <Pressable style={styles.pickBg} onPress={() => setPicker(false)}>
+      <Modal transparent visible={picker} animationType="fade" supportedOrientations={['landscape']} statusBarTranslucent navigationBarTranslucent onRequestClose={() => setPicker(false)}>
+        <Pressable style={styles.pickBg} onPress={() => setPicker(false)} accessibilityLabel="Fechar a escolha de avatar">
           <View style={[styles.pickBox, { width: W * 0.62 }]}>
+            <Pressable onPress={() => setPicker(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Fechar" style={{ position: 'absolute', top: 6, right: 10, zIndex: 2, padding: 6 }}>
+              <Text style={{ color: '#fff', fontSize: 20, fontWeight: '900' }}>✕</Text>
+            </Pressable>
             <Text style={styles.pickTitle}>Escolha seu avatar</Text>
             <View style={{ flexDirection: 'row', justifyContent: 'center', marginBottom: 8 }}>
               <Pressable
@@ -361,9 +374,12 @@ export default function HomeScreen({ busy, error, defaultName, defaultAvatar, de
             </View>
             {photoErr && <Text style={{ color: '#ff8a80', textAlign: 'center', marginBottom: 6 }}>{photoErr}</Text>}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
-              {AVATARS.map((a) => (
+              {AVATARS.map((a, i) => (
                 <Pressable
                   key={a.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Avatar ${i + 1}${a.id === avatar && !photo ? ', escolhido' : ''}`}
+                  accessibilityState={{ selected: a.id === avatar && !photo }}
                   onPress={() => {
                     setAvatar(a.id);
                     setPhoto('');

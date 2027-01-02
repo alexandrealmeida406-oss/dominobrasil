@@ -196,9 +196,28 @@ export default function App() {
   const me = (): Player => ({ uid: uid ?? '', name, avatar, photo });
 
   useEffect(() => {
-    ensureSignedIn().catch((e) => setError('Falha no login: ' + e.message));
+    // sem internet no primeiro boot: tenta de novo (2 s, 4 s, 8 s… até 30 s) e quando a rede volta (QA v20)
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    const attempt = () => {
+      if (stopped) return;
+      ensureSignedIn()
+        .then(() => setError(null))
+        .catch((e) => {
+          setError('Sem conexão com o servidor. Tentando de novo…');
+          tries++;
+          timer = setTimeout(attempt, Math.min(30_000, 2000 * 2 ** (tries - 1)));
+        });
+    };
+    attempt();
+    const online = () => {
+      if (timer) clearTimeout(timer);
+      attempt();
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('online', online);
     // acompanha quem está logado (sem conta ou Google) — o id muda ao entrar numa conta Google antiga
-    return watchUser((u) => {
+    const unsub = watchUser((u) => {
       if (!u) return;
       setUid(u.uid);
       loadTexts(); // frases/avisos editáveis no Firebase
@@ -210,6 +229,12 @@ export default function App() {
         saveLoginChoice('google');
       }
     });
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      unsub();
+      if (Platform.OS === 'web' && typeof window !== 'undefined') window.removeEventListener('online', online);
+    };
   }, []);
 
   // ---- painel do administrador: "estou com o app aberto" (ao abrir e a cada minuto) ----
@@ -247,6 +272,7 @@ export default function App() {
   // ---- voltar para a partida (app fechado no meio do jogo) ----
   const [resume, setResume] = useState<string | null>(null);
   const resumeChecked = useRef(false);
+  const [resumeRetry, setResumeRetry] = useState(0);
   // aparece uma vez para quem ainda não escolheu (mesmo quem já jogava com apelido); depois só após Sair
   const gateNeeded = googleLoginAvailable && !choice && !google;
   const ready = !!uid && profileLoaded && choice !== undefined && !gateNeeded;
@@ -255,7 +281,17 @@ export default function App() {
     resumeChecked.current = true;
     loadActiveRoom().then(async (c) => {
       if (!c || codeRef.current || inviteSeen.current) return;
-      const r = await getRoom(c).catch(() => null);
+      let r: Room | null;
+      try {
+        r = await getRoom(c);
+      } catch {
+        // sem rede: NÃO esquece a mesa — tenta de novo daqui a pouco (QA v20)
+        setTimeout(() => {
+          resumeChecked.current = false;
+          setResumeRetry((n) => n + 1);
+        }, 5000);
+        return;
+      }
       // enquanto lia a mesa antiga, o convite pode ter levado a pessoa para outra mesa (bug do Calão)
       if (codeRef.current || inviteSeen.current) {
         if (r?.status === 'lobby' && r.playerUids?.includes(uid!) && c !== codeRef.current) leaveRoom(c, uid!).catch(() => {});
@@ -275,7 +311,7 @@ export default function App() {
       if (alive) setResume(c);
       else saveActiveRoom(null);
     });
-  }, [ready]);
+  }, [ready, resumeRetry]);
   // uma mesa por vez: ao entrar numa mesa, sai de qualquer outra em que ainda estava esperando
   useEffect(() => {
     if (!code || !uid) return;

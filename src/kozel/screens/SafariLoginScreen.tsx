@@ -16,6 +16,11 @@ export default function SafariLoginScreen({ code, onSkip }: { code: string; onSk
 
   // vai sozinho para o Google (o Safari já conhece sua conta) e volta pronto
   const [auto, setAuto] = useState(true);
+  // o Google não voltou em 20 s: sai do "Entrando…" e mostra o botão para tentar de novo (QA v20)
+  useEffect(() => {
+    const id = setTimeout(() => setAuto(false), 20000);
+    return () => clearTimeout(id);
+  }, []);
   useEffect(() => {
     autoSafariHandoff(code)
       .then((r) => {

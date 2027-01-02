@@ -51,27 +51,34 @@ export default function RankingScreen({
   const [rows, setRows] = useState<RankRow[] | null>(null);
   const [course, setCourse] = useState<CourseRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    // demorou demais (internet lenta): mostra o erro com "Tentar de novo" em vez de girar para sempre
+    const slow = setTimeout(() => alive && setError((e) => e ?? 'a internet está lenta'), 15000);
     setRows(null);
     setError(null);
     if (mode === "curso") {
       setCourse(null);
       fetchCourseDone()
         .then((r) => alive && (setCourse(r), setRows([])))
-        .catch((e) => alive && setError(e?.message ?? "Sem conexão"));
+        .catch((e) => alive && setError(e?.message ?? "Sem conexão"))
+        .finally(() => clearTimeout(slow));
       return () => {
         alive = false;
+        clearTimeout(slow);
       };
     }
     loader(solo && tab === "pairs" ? "winners" : tab, mode)
-      .then((r) => alive && setRows(r))
-      .catch((e) => alive && setError(e?.message ?? "Sem conexão"));
+      .then((r) => alive && (setError(null), setRows(r)))
+      .catch((e) => alive && setError(e?.message ?? "Sem conexão"))
+      .finally(() => clearTimeout(slow));
     return () => {
       alive = false;
+      clearTimeout(slow);
     };
-  }, [tab, mode]);
+  }, [tab, mode, retry]);
 
   const losers = tab === "losers";
   const av = Math.min(H * 0.075, 34); // cartões mais compactos
@@ -133,9 +140,18 @@ export default function RankingScreen({
         <ActivityIndicator color="#ffd84a" style={{ marginTop: 30 }} />
       )}
       {error && (
-        <Text style={styles.empty}>
-          Não consegui carregar o ranking ({error}).
-        </Text>
+        <View style={{ alignItems: "center" }}>
+          <Text style={styles.empty}>
+            Não consegui carregar o ranking ({error}).
+          </Text>
+          <Pressable
+            onPress={() => setRetry((n) => n + 1)}
+            accessibilityRole="button"
+            style={{ backgroundColor: "#2f8fe6", borderRadius: 8, paddingHorizontal: 18, paddingVertical: 8, marginTop: 8 }}
+          >
+            <Text style={{ color: "#fff", fontWeight: "900" }}>Tentar de novo</Text>
+          </Pressable>
+        </View>
       )}
       {mode === "curso" && course && (
         <FlatList
