@@ -2,7 +2,7 @@
 // Não tocam no Firebase de verdade.
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, writeBatch, increment, deleteDoc, getDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, writeBatch, increment, deleteDoc, getDoc, getDocs, collection, query, where, limit } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-clube',
@@ -208,6 +208,56 @@ await t('merge: repetir o mesmo bilhete é recusado', async () => {
     await setDoc(doc(c.firestore(), 'kozelPlayers', 'vis'), { name: 'Vis', games: 3, wins: 2, losses: 1 });
   });
   await assertFails(mergeBatch(db('goo')).commit());
+});
+
+// ---------- QA-01/QA-02 (02/01/2027): ranking sem brecha, mesa protegida ----------
+await t('ninguém escreve no ranking de outro jogador sem partida (sem lastRoom)', async () => {
+  await assertFails(setDoc(doc(db('ladrao'), 'kozelPlayers', 'ana'), { name: 'x', games: 99, wins: 99, losses: 0 }, { merge: true }));
+  await assertFails(setDoc(doc(db('ladrao'), 'kozelPlayers', 'ladrao'), { name: 'x', games: 99, wins: 99, losses: 0 }));
+});
+async function seedLive(code, extra = {}) {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'kozelRooms', code), {
+      hostUid: 'ana', playerUids: ['ana', 'bia'], players: [{ uid: 'ana', name: 'Ana' }, { uid: 'bia', name: 'Bia' }],
+      capacity: 2, status: 'playing', game: { phase: 'playing', hands: { 0: [11], 1: [22] } }, seen: { ana: Date.now(), bia: Date.now() }, ...extra,
+    });
+  });
+}
+await t('mesa: abrir pelo código continua valendo', async () => {
+  await seedLive('M1');
+  await assertSucceeds(getDoc(doc(db('ze'), 'kozelRooms', 'M1')));
+});
+await t('mesa: ninguém lista as partidas dos outros', async () => {
+  await seedLive('M2');
+  await assertFails(getDocs(query(collection(db('ze'), 'kozelRooms'), limit(20))));
+  await assertFails(getDocs(query(collection(db('ze'), 'kozelRooms'), where('status', '==', 'playing'), limit(20))));
+});
+await t('mesa: listar as que esperam gente e as minhas funciona', async () => {
+  await assertSucceeds(getDocs(query(collection(db('ze'), 'kozelRooms'), where('status', '==', 'lobby'), limit(20))));
+  await assertSucceeds(getDocs(query(collection(db('ana'), 'kozelRooms'), where('playerUids', 'array-contains', 'ana'), limit(20))));
+});
+await t('mesa: quem está fora não mexe na partida', async () => {
+  await seedLive('M3');
+  await assertFails(updateDoc(doc(db('ze'), 'kozelRooms', 'M3'), { 'game.phase': 'gameOver' }));
+});
+await t('mesa: de fora não toma a cadeira de quem está jogando', async () => {
+  await seedLive('M4');
+  await assertFails(updateDoc(doc(db('ze'), 'kozelRooms', 'M4'), { playerUids: ['ze', 'bia'] }));
+});
+await t('mesa: volta para a cadeira de quem sumiu (sem sinal há mais de 40 s)', async () => {
+  await seedLive('M5', { seen: { ana: Date.now() - 120000, bia: Date.now() } });
+  await assertSucceeds(updateDoc(doc(db('ana2'), 'kozelRooms', 'M5'), { playerUids: ['ana2', 'bia'] }));
+});
+await t('mesa: não troca duas cadeiras de uma vez', async () => {
+  await seedLive('M6', { seen: { ana: 0, bia: 0 } });
+  await assertFails(updateDoc(doc(db('ze'), 'kozelRooms', 'M6'), { playerUids: ['ze', 'xx'] }));
+});
+await t('mesa esperando gente: entra se colocando; não mexe sem entrar', async () => {
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'kozelRooms', 'L1'), { hostUid: 'ana', playerUids: ['ana'], capacity: 2, status: 'lobby', seen: { ana: Date.now() } });
+  });
+  await assertFails(updateDoc(doc(db('ze'), 'kozelRooms', 'L1'), { status: 'playing' }));
+  await assertSucceeds(updateDoc(doc(db('ze'), 'kozelRooms', 'L1'), { playerUids: ['ana', 'ze'] }));
 });
 
 await env.cleanup();
